@@ -197,91 +197,79 @@ public class Game : GameWindow
     private void DrawLightingWindow()
     {
         ImGui.Begin("Lighting", ImGuiWindowFlags.NoCollapse);
-        ImGui.Text("Directional Light");
-        if (ImGui.CollapsingHeader($"Directional Light")){
+        if (ImGui.CollapsingHeader("Directional Light"))
+        {
             DirectionalLight light = scene.DirectionalLight;
+
             var direction = new System.Numerics.Vector3(
-                    light.Direction.X,
-                    light.Direction.Y,
-                    light.Direction.Z);
+                light.Direction.X, light.Direction.Y, light.Direction.Z);
 
             if (ImGui.DragFloat3("Direction", ref direction, 0.05f))
             {
-                light.SetDirection(new Vector3(
-                    direction.X,
-                    direction.Y,
-                    direction.Z));
+                var newDirection = new Vector3(direction.X, direction.Y, direction.Z);
+
+                // Avoid a zero direction, which can produce NaNs in the shader.
+                if (newDirection.LengthSquared > 1e-6f)
+                    light.Direction = Vector3.Normalize(newDirection);
             }
 
+            // Keep your existing Diffuse color editor here.
             var color = new System.Numerics.Vector3(
-                light.Diffuse.X,
-                light.Diffuse.Y,
-                light.Diffuse.Z);
+                    light.Diffuse.X, light.Diffuse.Y, light.Diffuse.Z);
 
-            if (ImGui.ColorEdit3("Diffuse", ref color))
+            if (ImGui.ColorEdit3("Color", ref color))
             {
                 light.SetDiffuse(new Vector3(
-                    color.X,
-                    color.Y,
-                    color.Z));
+                    color.X, color.Y, color.Z));
             }
 
-            float ambient = (float)light.Ambient.X;
-            if (ImGui.DragFloat("Ambient", ref ambient, 0.05f, 0f, 1f))
-            {
-                light.SetAmbient(new Vector3(ambient));
-            }
+            float ambient = light.Ambient.X;
+            if (ImGui.DragFloat("Ambient", ref ambient, 0.005f, 0f, 0.5f))
+                light.Ambient = new Vector3(ambient);
 
-            if(ImGui.Button("Cast Shadow"))
-            {
-                light.CastShadow = !light.CastShadow;
-            }
+            ImGui.Checkbox("Cast shadow", ref light.CastShadow);
         }
+
         ImGui.Separator();
+
+        ImGui.PushID("PointLights");
         ImGui.Text("Point Lights");
         for (int i = 0; i < scene.PointLights.Count; i++)
         {
             var pointLight = scene.PointLights[i];
+
 
             if (ImGui.CollapsingHeader($"Point Light {i + 1}"))
             {
                 ImGui.PushID(i);
 
                 var position = new System.Numerics.Vector3(
-                    pointLight.Position.X,
-                    pointLight.Position.Y,
-                    pointLight.Position.Z);
+                    pointLight.Position.X, pointLight.Position.Y, pointLight.Position.Z);
 
                 if (ImGui.DragFloat3("Position", ref position, 0.05f))
                 {
                     pointLight.SetPosition(new Vector3(
-                        position.X,
-                        position.Y,
-                        position.Z));
+                        position.X, position.Y, position.Z));
                 }
 
                 var color = new System.Numerics.Vector3(
-                    pointLight.Diffuse.X,
-                    pointLight.Diffuse.Y,
-                    pointLight.Diffuse.Z);
+                    pointLight.Diffuse.X, pointLight.Diffuse.Y, pointLight.Diffuse.Z);
 
                 if (ImGui.ColorEdit3("Color", ref color))
                 {
                     pointLight.SetDiffuse(new Vector3(
-                        color.X,
-                        color.Y,
-                        color.Z));
+                        color.X, color.Y, color.Z));
                 }
 
-                if(ImGui.Button("Cast Shadow"))
-                {
-                    pointLight.CastShadow = !pointLight.CastShadow;
-                }
+                ImGui.Checkbox("Cast shadow", ref pointLight.CastShadow);
 
                 ImGui.PopID();
             }
         }
+        ImGui.PopID();
         ImGui.Separator();
+
+        ImGui.PushID("SpotLights");
         ImGui.Text("Spot Lights");
         for (int i = 0; i < scene.SpotLights.Count; i++)
         {
@@ -305,40 +293,29 @@ public class Game : GameWindow
                 }
 
                 var direction = new System.Numerics.Vector3(
-                    spotLight.Direction.X,
-                    spotLight.Direction.Y,
-                    spotLight.Direction.Z);
+                    spotLight.Direction.X, spotLight.Direction.Y, spotLight.Direction.Z);
 
                 if (ImGui.DragFloat3("Direction", ref direction, 0.05f))
                 {
                     spotLight.SetDirection(new Vector3(
-                        direction.X,
-                        direction.Y,
-                        direction.Z));
+                        direction.X, direction.Y, direction.Z));
                 }
 
                 var color = new System.Numerics.Vector3(
-                    spotLight.Diffuse.X,
-                    spotLight.Diffuse.Y,
-                    spotLight.Diffuse.Z);
+                    spotLight.Diffuse.X, spotLight.Diffuse.Y, spotLight.Diffuse.Z);
 
                 if (ImGui.ColorEdit3("Color", ref color))
                 {
                     spotLight.SetDiffuse(new Vector3(
-                        color.X,
-                        color.Y,
-                        color.Z));
+                        color.X, color.Y, color.Z));
                 }
 
-                if(ImGui.Button("Cast Shadow"))
-                {
-                    spotLight.CastShadow = !spotLight.CastShadow;
-                }
+                ImGui.Checkbox("Cast shadow", ref spotLight.CastShadow);
 
                 ImGui.PopID();
             }
         }
-
+        ImGui.PopID();
         ImGui.End();
     }
 }
