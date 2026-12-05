@@ -107,6 +107,40 @@ const vec2 poissonDisk[16] = vec2[](
     vec2( 0.14383161, -0.14100790)
 );
 
+vec3 offsets[25] = vec3[]
+(
+    vec3(0, 0, 0),    vec3(0, 1, 1),    vec3(0, -1, 1),
+    vec3(0, -1, -1),  vec3(0, 1, -1),   vec3(0, 0, -1),
+    vec3(0, 0, 1),    vec3(0, -1, 0),   vec3(0, 1, 0),
+
+    vec3(1, 0, 0),                      vec3(1, -1, 1),
+    vec3(1, -1, -1),  vec3(1, 1, -1),   vec3(1, 0, -1),
+    vec3(1, 0, 1),    vec3(1, -1, 0),   vec3(1, 1, 0),
+
+    vec3(-1, 0, 0),   vec3(-1, 1, 1),   vec3(-1, -1, -1),
+                      vec3(-1, 1, 0),   vec3(-1, 0, -1),
+    vec3(-1, 0, 1),   vec3(-1, -1, 0),  vec3(-1, 1, 0)
+
+);
+
+float shadowCalc(int index, vec3 lightPos) {
+    vec3 fragToLight = FragPos - lightPos;
+
+    float shadow = 0.0;
+    float bias = 0.15;
+    int samples = 25;
+
+    float radius = 1.0 / 500.0;
+    radius *= clamp(length(viewPos - FragPos), 0.2, 6);
+    for(int i = 0; i < samples; ++i) {
+        float depth = texture(pointShadowTexture, vec4(fragToLight + offsets[i] * radius, index)).r;
+        depth *= pointShadowFarPlane;
+        shadow += (depth + bias < length(fragToLight)) ? 1.0 : 0.0;
+    }
+
+    return shadow / float(samples);
+}
+
 float CalculateDirShadow(vec3 normal, vec3 lightDir)
 {
     vec3 projCoords = FragPosLightSpace.xyz / FragPosLightSpace.w;
@@ -344,7 +378,7 @@ void main()
 
         if (pointLights[i].castShadow && shadowCount < NR_SHADOWS)
         {
-            shadow = CalculatePointShadow(shadowCount, pointLights[i].position);
+            shadow = shadowCalc(shadowCount, pointLights[i].position);
             shadowCount++;
         }
 

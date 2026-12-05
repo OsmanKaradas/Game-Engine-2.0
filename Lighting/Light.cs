@@ -15,9 +15,19 @@ public abstract class Light
         Specular = specular;
     }
 
+    public void SetAmbient(Vector3 ambient)
+    {
+        Ambient = ambient;
+    }
+
     public void SetDiffuse(Vector3 diffuse)
     {
         Diffuse = diffuse;
+    }
+
+    public void SetSpecular(Vector3 specular)
+    {
+        Specular = specular;
     }
 }
 
@@ -28,6 +38,11 @@ public sealed class DirectionalLight : Light
     public DirectionalLight(bool castShadow) : base(new Vector3(0.1f), new Vector3(0.2f), new Vector3(0.5f), castShadow)
     {
         CastShadow = castShadow;
+    }
+
+    public void SetDirection(Vector3 direction)
+    {
+        Direction = direction;
     }
 }
 

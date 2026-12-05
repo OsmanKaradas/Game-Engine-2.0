@@ -44,7 +44,6 @@ public class Renderer
         // 2. Restore the window viewport.
         GL.Viewport(0, 0, width, height);
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-        GL.Enable(EnableCap.FramebufferSrgb);
         // 3. Render the visible scene.
         RenderScene(scene, shader, camera);
     }

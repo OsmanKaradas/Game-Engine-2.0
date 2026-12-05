@@ -12,7 +12,7 @@ public class Texture
 
         // Load the image.
         ImageResult image = ImageResult.FromStream(File.OpenRead("Assets/Textures/" + path), ColorComponents.RedGreenBlueAlpha);
-        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Srgb8Alpha8, image.Width, image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, image.Data);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba, image.Width, image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, image.Data);
 
         // Generate mipmaps
         GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);

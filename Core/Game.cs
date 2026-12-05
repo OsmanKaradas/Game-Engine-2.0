@@ -7,7 +7,7 @@ using Rendering;
 using ImGuiNET;
 using ImGUI;
 
-public class Test : GameWindow
+public class Game : GameWindow
 {
     int width, height;
     private float fpsTimer = 0f, displayedFPS = 0f;
@@ -20,8 +20,8 @@ public class Test : GameWindow
     Mesh cubeMesh, planeMesh, sphereMesh;
     Scene scene = new Scene();
     Renderer renderer = new Renderer();
-
-    public Test(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
+    ImGuiManager uiManager = new();
+    public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
             ClientSize = new Vector2i(width, height),
             APIVersion = new Version(4, 0),
@@ -81,13 +81,13 @@ public class Test : GameWindow
         scene.SetDirectionalLight(new(true)
         {
             Direction = new(-0.2f, -0.5f, -0.3f),
-            Ambient = new(0.25f),
-            Diffuse = new(0.25f),
-            Specular = new(0.5f)
+            Ambient = new(0.05f),
+            Diffuse = new(0.15f),
+            Specular = new(0.15f)
         });
 
 
-        scene.AddPointLight(new(new(0f, 0f, 2f), true){ Diffuse = new(0.7f, 0f, 0.2f)});
+        scene.AddPointLight(new(new(0f, 1f, 2f), true){ Diffuse = new(0.7f, 0f, 0.2f)});
         scene.AddPointLight(new(new(5f, 1f, 2f), true){ Diffuse = new(0.1f, 0.7f, 0.2f) });
 
         scene.AddSpotLight(new(new(-5f, 4f, 2f), new(0f, -1f, 0f), true){
@@ -101,10 +101,7 @@ public class Test : GameWindow
 
         renderer.Initialize(width, height, shader, scene);
 
-        ImGui.CreateContext();
-        ImGui.StyleColorsDark();
-        ImguiImplOpenTK4.Init(this);
-        ImguiImplOpenGL3.Init();
+        uiManager.Initialize(this, new ImGuiFont("Assets/Fonts/Roboto-Regular.ttf", 18f));
     }
 
     protected override void OnRenderFrame(FrameEventArgs e)
@@ -114,17 +111,11 @@ public class Test : GameWindow
 
         renderer.Render(scene, shader, depthShader, depthCubemapShader, camera);
 
-        ImguiImplOpenGL3.NewFrame();
-        ImguiImplOpenTK4.NewFrame();
-        ImGui.NewFrame();
-
+        uiManager.BeginFrame();
         DrawLightingWindow();
         DisplayFps();
 
-        ImGui.Render();
-
-        GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);
-        ImguiImplOpenGL3.RenderDrawData(ImGui.GetDrawData());
+        uiManager.Render();
 
         SwapBuffers();
     }
@@ -162,19 +153,11 @@ public class Test : GameWindow
             camera.Look(MouseState.Delta.X, MouseState.Delta.Y);
         }
 
-
-        SpotLight light = scene.SpotLights[0];
-        float speed = 2.5f;
-        if(KeyboardState.IsKeyDown(Keys.Up)) { light.SetPosition(new(light.Position.X, light.Position.Y + speed * deltaTime, light.Position.Z)); }
-        if(KeyboardState.IsKeyDown(Keys.Down)) {light.SetPosition(new(light.Position.X, light.Position.Y - speed * deltaTime, light.Position.Z)); }
-        if(KeyboardState.IsKeyDown(Keys.Right)) { light.SetPosition(new(light.Position.X + speed * deltaTime, light.Position.Y, light.Position.Z)); }
-        if(KeyboardState.IsKeyDown(Keys.Left)) { light.SetPosition(new(light.Position.X - speed * deltaTime, light.Position.Y, light.Position.Z)); }
-
         if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal; }
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed; }
 
         scene.GameObjects[0].SetRotation(scene.GameObjects[0].Rotation + new Vector3(0.5f * deltaTime, 0f, 0f));
-        scene.GameObjects[5].SetPosition(light.Position);
+        scene.GameObjects[5].SetPosition(scene.SpotLights[0].Position);
     }
 
     protected override void OnFramebufferResize(FramebufferResizeEventArgs e)
@@ -203,44 +186,156 @@ public class Test : GameWindow
 
     public void DisplayFps()
     {
-        ImGui.Begin("FPS", ImGuiWindowFlags.NoCollapse);
-        ImGui.Text($"FPS: {displayedFPS:F1}");
-        ImGui.SetWindowFontScale(1.5f);
+        ImGui.Begin("FPS", ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
+        ImGui.PushFont(uiManager.Fonts[0]);
+        ImGui.Text($"FPS: {displayedFPS:F0}");
         ImGui.Text($"Frame time: {1000f / Math.Max(displayedFPS, 1f):F2} ms");
+        ImGui.PopFont();
         ImGui.End();
     }
 
     private void DrawLightingWindow()
     {
         ImGui.Begin("Lighting", ImGuiWindowFlags.NoCollapse);
+        ImGui.Text("Directional Light");
+        if (ImGui.CollapsingHeader($"Directional Light")){
+            DirectionalLight light = scene.DirectionalLight;
+            var direction = new System.Numerics.Vector3(
+                    light.Direction.X,
+                    light.Direction.Y,
+                    light.Direction.Z);
 
-        if (scene.PointLights.Count > 0)
-        {
-            PointLight pointLight = scene.PointLights[0];
-            var position = new System.Numerics.Vector3(
-                pointLight.Position.X,
-                pointLight.Position.Y,
-                pointLight.Position.Z);
-
-            if (ImGui.DragFloat3("Point light position", ref position, 0.05f))
+            if (ImGui.DragFloat3("Direction", ref direction, 0.05f))
             {
-                pointLight.SetPosition(new Vector3(
-                    position.X,
-                    position.Y,
-                    position.Z));
+                light.SetDirection(new Vector3(
+                    direction.X,
+                    direction.Y,
+                    direction.Z));
             }
 
             var color = new System.Numerics.Vector3(
-                pointLight.Diffuse.X,
-                pointLight.Diffuse.Y,
-                pointLight.Diffuse.Z);
+                light.Diffuse.X,
+                light.Diffuse.Y,
+                light.Diffuse.Z);
 
-            if (ImGui.ColorEdit3("Point light color", ref color))
+            if (ImGui.ColorEdit3("Diffuse", ref color))
             {
-                pointLight.SetDiffuse(new Vector3(
+                light.SetDiffuse(new Vector3(
                     color.X,
                     color.Y,
                     color.Z));
+            }
+
+            float ambient = (float)light.Ambient.X;
+            if (ImGui.DragFloat("Ambient", ref ambient, 0.05f, 0f, 1f))
+            {
+                light.SetAmbient(new Vector3(ambient));
+            }
+
+            if(ImGui.Button("Cast Shadow"))
+            {
+                light.CastShadow = !light.CastShadow;
+            }
+        }
+        ImGui.Separator();
+        ImGui.Text("Point Lights");
+        for (int i = 0; i < scene.PointLights.Count; i++)
+        {
+            var pointLight = scene.PointLights[i];
+
+            if (ImGui.CollapsingHeader($"Point Light {i + 1}"))
+            {
+                ImGui.PushID(i);
+
+                var position = new System.Numerics.Vector3(
+                    pointLight.Position.X,
+                    pointLight.Position.Y,
+                    pointLight.Position.Z);
+
+                if (ImGui.DragFloat3("Position", ref position, 0.05f))
+                {
+                    pointLight.SetPosition(new Vector3(
+                        position.X,
+                        position.Y,
+                        position.Z));
+                }
+
+                var color = new System.Numerics.Vector3(
+                    pointLight.Diffuse.X,
+                    pointLight.Diffuse.Y,
+                    pointLight.Diffuse.Z);
+
+                if (ImGui.ColorEdit3("Color", ref color))
+                {
+                    pointLight.SetDiffuse(new Vector3(
+                        color.X,
+                        color.Y,
+                        color.Z));
+                }
+
+                if(ImGui.Button("Cast Shadow"))
+                {
+                    pointLight.CastShadow = !pointLight.CastShadow;
+                }
+
+                ImGui.PopID();
+            }
+        }
+        ImGui.Separator();
+        ImGui.Text("Spot Lights");
+        for (int i = 0; i < scene.SpotLights.Count; i++)
+        {
+            var spotLight = scene.SpotLights[i];
+
+            if (ImGui.CollapsingHeader($"Spot Light {i + 1}"))
+            {
+                ImGui.PushID(i);
+
+                var position = new System.Numerics.Vector3(
+                    spotLight.Position.X,
+                    spotLight.Position.Y,
+                    spotLight.Position.Z);
+
+                if (ImGui.DragFloat3("Position", ref position, 0.05f))
+                {
+                    spotLight.SetPosition(new Vector3(
+                        position.X,
+                        position.Y,
+                        position.Z));
+                }
+
+                var direction = new System.Numerics.Vector3(
+                    spotLight.Direction.X,
+                    spotLight.Direction.Y,
+                    spotLight.Direction.Z);
+
+                if (ImGui.DragFloat3("Direction", ref direction, 0.05f))
+                {
+                    spotLight.SetDirection(new Vector3(
+                        direction.X,
+                        direction.Y,
+                        direction.Z));
+                }
+
+                var color = new System.Numerics.Vector3(
+                    spotLight.Diffuse.X,
+                    spotLight.Diffuse.Y,
+                    spotLight.Diffuse.Z);
+
+                if (ImGui.ColorEdit3("Color", ref color))
+                {
+                    spotLight.SetDiffuse(new Vector3(
+                        color.X,
+                        color.Y,
+                        color.Z));
+                }
+
+                if(ImGui.Button("Cast Shadow"))
+                {
+                    spotLight.CastShadow = !spotLight.CastShadow;
+                }
+
+                ImGui.PopID();
             }
         }
 
