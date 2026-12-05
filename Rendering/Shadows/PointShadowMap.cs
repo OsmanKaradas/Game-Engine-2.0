@@ -36,7 +36,7 @@ public class PointShadowMap
         GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
     }
 
-    public void Render(Scene scene, List<PointLight> lights, Shader depthShader)
+    public void Render(Scene scene, List<PointLight> lights, Shader depthCubemapShader)
     {
         Vector3[] directions =
         {
@@ -71,20 +71,20 @@ public class PointShadowMap
         GL.Viewport(0, 0, ShadowWidth, ShadowHeight);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
 
-        depthShader.Use();
+        depthCubemapShader.Use();
 
         int shadowIndex = 0;
 
         foreach (var light in lights)
         {
-            if (!light.CastShadow)
+            if (!light.CastShadow || !light.IsActive)
                 continue;
 
             if (shadowIndex >= MaxShadows)
                 break;
 
-            depthShader.SetVector3("lightPos", light.Position);
-            depthShader.SetFloat("farPlane", farPlane);
+            depthCubemapShader.SetVector3("lightPos", light.Position);
+            depthCubemapShader.SetFloat("farPlane", farPlane);
 
             for (int face = 0; face < 6; face++)
             {
@@ -114,11 +114,13 @@ public class PointShadowMap
 
                 Matrix4 shadowMatrix = view * projection;
 
-                depthShader.SetMatrix4("shadowMatrix", shadowMatrix);
+                depthCubemapShader.SetMatrix4("shadowMatrix", shadowMatrix);
 
                 foreach (var obj in scene.GameObjects)
                 {
-                    depthShader.SetMatrix4("model", obj.GetModelMatrix());
+                    if(!obj.IsActive) continue;
+
+                    depthCubemapShader.SetMatrix4("model", obj.GetModelMatrix());
                     obj.Mesh.Draw();
                 }
             }

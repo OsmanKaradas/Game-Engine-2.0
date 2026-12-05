@@ -1,0 +1,197 @@
+Blender Cube
+
+Vertex 0:
+        Position: 0,5, 0,5, -0,5
+        UV: 1, 0
+        Normal: 0, 0, -1
+Vertex 1:
+        Position: 0,5, 0,5, -0,5
+        UV: 1, 0
+        Normal: 0, 1, 0
+Vertex 2:
+        Position: 0,5, 0,5, -0,5
+        UV: 1, 0
+        Normal: 1, 0, 0
+Vertex 3:
+        Position: 0,5, -0,5, -0,5
+        UV: 1, 1
+        Normal: 0, 0, -1
+Vertex 4:
+        Position: 0,5, -0,5, -0,5
+        UV: 1, 0
+        Normal: 0, -1, 0
+Vertex 5:
+        Position: 0,5, -0,5, -0,5
+        UV: 1, 1
+        Normal: 1, 0, 0
+Vertex 6:
+        Position: 0,5, 0,5, 0,5
+        UV: 1, 0
+        Normal: 0, 0, 1
+Vertex 7:
+        Position: 0,5, 0,5, 0,5
+        UV: 1, 1
+        Normal: 0, 1, 0
+Vertex 8:
+        Position: 0,5, 0,5, 0,5
+        UV: 0, 0
+        Normal: 1, 0, 0
+Vertex 9:
+        Position: 0,5, -0,5, 0,5
+        UV: 1, 1
+        Normal: 0, 0, 1
+Vertex 10:
+        Position: 0,5, -0,5, 0,5
+        UV: 1, 1
+        Normal: 0, -1, 0
+Vertex 11:
+        Position: 0,5, -0,5, 0,5
+        UV: 0, 1
+        Normal: 1, 0, 0
+Vertex 12:
+        Position: -0,5, 0,5, -0,5
+        UV: 0, 0
+        Normal: 0, 0, -1
+Vertex 13:
+        Position: -0,5, 0,5, -0,5
+        UV: 0, 0
+        Normal: 0, 1, 0
+Vertex 14:
+        Position: -0,5, 0,5, -0,5
+        UV: 1, 0
+        Normal: -1, 0, 0
+Vertex 15:
+        Position: -0,5, -0,5, -0,5
+        UV: 0, 1
+        Normal: 0, 0, -1
+Vertex 16:
+        Position: -0,5, -0,5, -0,5
+        UV: 0, 0
+        Normal: 0, -1, 0
+Vertex 17:
+        Position: -0,5, -0,5, -0,5
+        UV: 1, 1
+        Normal: -1, 0, 0
+Vertex 18:
+        Position: -0,5, 0,5, 0,5
+        UV: 0, 0
+        Normal: 0, 0, 1
+Vertex 19:
+        Position: -0,5, 0,5, 0,5
+        UV: 0, 1
+        Normal: 0, 1, 0
+Vertex 20:
+        Position: -0,5, 0,5, 0,5
+        UV: 0, 0
+        Normal: -1, 0, 0
+Vertex 21:
+        Position: -0,5, -0,5, 0,5
+        UV: 0, 1
+        Normal: 0, 0, 1
+Vertex 22:
+        Position: -0,5, -0,5, 0,5
+        UV: 0, 1
+        Normal: 0, -1, 0
+Vertex 23:
+        Position: -0,5, -0,5, 0,5
+        UV: 0, 1
+        Normal: -1, 0, 0
+
+My Cube
+
+Vertex 0:
+        Position: -0,5, -0,5, 0,5
+        UV: 0, 0
+        Normal: 0, 0, 1
+Vertex 1:
+        Position: 0,5, -0,5, 0,5
+        UV: 1, 0
+        Normal: 0, 0, 1
+Vertex 2:
+        Position: 0,5, 0,5, 0,5
+        UV: 1, 1
+        Normal: 0, 0, 1
+Vertex 3:
+        Position: -0,5, 0,5, 0,5
+        UV: 0, 1
+        Normal: 0, 0, 1
+Vertex 4:
+        Position: 0,5, -0,5, -0,5
+        UV: 0, 0
+        Normal: 0, 0, -1
+Vertex 5:
+        Position: -0,5, -0,5, -0,5
+        UV: 1, 0
+        Normal: 0, 0, -1
+Vertex 6:
+        Position: -0,5, 0,5, -0,5
+        UV: 1, 1
+        Normal: 0, 0, -1
+Vertex 7:
+        Position: 0,5, 0,5, -0,5
+        UV: 0, 1
+        Normal: 0, 0, -1
+Vertex 8:
+        Position: -0,5, -0,5, -0,5
+        UV: 0, 0
+        Normal: -1, 0, 0
+Vertex 9:
+        Position: -0,5, -0,5, 0,5
+        UV: 1, 0
+        Normal: -1, 0, 0
+Vertex 10:
+        Position: -0,5, 0,5, 0,5
+        UV: 1, 1
+        Normal: -1, 0, 0
+Vertex 11:
+        Position: -0,5, 0,5, -0,5
+        UV: 0, 1
+        Normal: -1, 0, 0
+Vertex 12:
+        Position: 0,5, -0,5, 0,5
+        UV: 0, 0
+        Normal: 1, 0, 0
+Vertex 13:
+        Position: 0,5, -0,5, -0,5
+        UV: 1, 0
+        Normal: 1, 0, 0
+Vertex 14:
+        Position: 0,5, 0,5, -0,5
+        UV: 1, 1
+        Normal: 1, 0, 0
+Vertex 15:
+        Position: 0,5, 0,5, 0,5
+        UV: 0, 1
+        Normal: 1, 0, 0
+Vertex 16:
+        Position: -0,5, 0,5, 0,5
+        UV: 0, 0
+        Normal: 0, 1, 0
+Vertex 17:
+        Position: 0,5, 0,5, 0,5
+        UV: 1, 0
+        Normal: 0, 1, 0
+Vertex 18:
+        Position: 0,5, 0,5, -0,5
+        UV: 1, 1
+        Normal: 0, 1, 0
+Vertex 19:
+        Position: -0,5, 0,5, -0,5
+        UV: 0, 1
+        Normal: 0, 1, 0
+Vertex 20:
+        Position: -0,5, -0,5, -0,5
+        UV: 0, 0
+        Normal: 0, -1, 0
+Vertex 21:
+        Position: 0,5, -0,5, -0,5
+        UV: 1, 0
+        Normal: 0, -1, 0
+Vertex 22:
+        Position: 0,5, -0,5, 0,5
+        UV: 1, 1
+        Normal: 0, -1, 0
+Vertex 23:
+        Position: -0,5, -0,5, 0,5
+        UV: 0, 1
+        Normal: 0, -1, 0

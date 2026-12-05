@@ -23,6 +23,7 @@ struct DirectionalLight {
     vec3 specular;
 
     bool castShadow;
+    bool isActive;
 };
 
 struct PointLight {
@@ -37,6 +38,7 @@ struct PointLight {
     float quadratic;
 
     bool castShadow;
+    bool isActive;
 };
 
 struct SpotLight {
@@ -55,6 +57,7 @@ struct SpotLight {
     float outerCutOff;
 
     bool castShadow;
+    bool isActive;
 };
 
 uniform vec3 viewPos;
@@ -80,6 +83,10 @@ uniform samplerCubeArray pointShadowTexture;
 
 uniform sampler2DArray spotShadowTexture;
 uniform mat4 spotLightSpaceMatrices[NR_SHADOWS];
+
+uniform float Bias;
+uniform int Samples;
+uniform float Radius;
 
 float rand(vec2 co) {
     return fract(sin(dot(co.xy, vec2(12.9898,78.233))) * 43758.5453);
@@ -123,14 +130,17 @@ vec3 offsets[25] = vec3[]
 
 );
 
-float shadowCalc(int index, vec3 lightPos) {
+float shadowCalc(int index, vec3 lightPos)
+{
+    if(!pointLights[index].castShadow || !pointLights[index].isActive) return 0.0f;
+
     vec3 fragToLight = FragPos - lightPos;
 
     float shadow = 0.0;
-    float bias = 0.15;
-    int samples = 25;
+    float bias = Bias;
+    int samples = Samples;
+    float radius = Radius;
 
-    float radius = 1.0 / 500.0;
     radius *= clamp(length(viewPos - FragPos), 0.2, 6);
     for(int i = 0; i < samples; ++i) {
         float depth = texture(pointShadowTexture, vec4(fragToLight + offsets[i] * radius, index)).r;
@@ -143,6 +153,8 @@ float shadowCalc(int index, vec3 lightPos) {
 
 float CalculateDirShadow(vec3 normal, vec3 lightDir)
 {
+    if(!directionalLight.castShadow || !directionalLight.isActive) return 0.0f;
+
     vec3 projCoords = FragPosLightSpace.xyz / FragPosLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
 
@@ -206,6 +218,8 @@ float CalculateDirShadow(vec3 normal, vec3 lightDir)
 
 float CalculatePointShadow(int index, vec3 lightPos)
 {
+    if(!pointLights[index].castShadow || !pointLights[index].isActive) return 0.0f;
+
     vec3 fragToLight = FragPos - lightPos;
     float currentDepth = length(fragToLight);
 
@@ -214,9 +228,9 @@ float CalculatePointShadow(int index, vec3 lightPos)
 
     vec3 sampleDir = normalize(fragToLight);
 
-    float bias = 0.01;
-    float radius = 0.0075;
-    int samples = 8;
+    float bias = Bias;
+    float radius = Radius;
+    int samples = Samples;
     float shadow = 0.0f;
 
     // Construct tangent basis
@@ -257,6 +271,8 @@ float CalculatePointShadow(int index, vec3 lightPos)
 
 float CalculateSpotShadow(int index, vec3 normal, vec3 lightDir)
 {
+    if(!spotLights[index].castShadow || !spotLights[index].isActive) return 0.0f;
+
     vec4 fragPosLightSpace =
         spotLightSpaceMatrices[index] * vec4(FragPos, 1.0);
 
@@ -300,7 +316,10 @@ float CalculateSpotShadow(int index, vec3 normal, vec3 lightDir)
     return shadow / float(samples);
 }
 
-vec3 CalculateDirectionalLight(vec3 normal, vec3 viewDir) {
+vec3 CalculateDirectionalLight(vec3 normal, vec3 viewDir)
+{
+    if(!directionalLight.isActive) return vec3(0.0f);
+
     vec3 lightDir = normalize(-directionalLight.direction);
     float diff = max(dot(normal, lightDir), 0.0);
     vec3 reflectDir = reflect(-lightDir, normal);
@@ -318,7 +337,10 @@ vec3 CalculateDirectionalLight(vec3 normal, vec3 viewDir) {
     return ambient + (1.0 - shadow) * (diffuse + specular);
 }
 
-vec3 CalculatePointLight(PointLight light, vec3 normal, vec3 viewDir, float shadow) {
+vec3 CalculatePointLight(PointLight light, vec3 normal, vec3 viewDir, float shadow)
+{
+    if(!light.isActive) return vec3(0.0f);
+
     vec3 toLight = light.position - FragPos;
     float distance = length(toLight);
     vec3 lightDir = normalize(toLight);
@@ -341,6 +363,8 @@ vec3 CalculatePointLight(PointLight light, vec3 normal, vec3 viewDir, float shad
 
 vec3 CalculateSpotLight(SpotLight light, vec3 normal, vec3 viewDir, float shadow)
 {
+    if(!light.isActive) return vec3(0.0f);
+
     vec3 toLight = light.position - FragPos;
     float distance = length(toLight);
     vec3 lightDir = normalize(toLight);
@@ -376,9 +400,9 @@ void main()
     {
         float shadow = 0.0;
 
-        if (pointLights[i].castShadow && shadowCount < NR_SHADOWS)
+        if (shadowCount < NR_SHADOWS)
         {
-            shadow = shadowCalc(shadowCount, pointLights[i].position);
+            shadow = CalculatePointShadow(shadowCount, pointLights[i].position);
             shadowCount++;
         }
 
@@ -389,7 +413,7 @@ void main()
     for(int i = 0; i < spotLightsCount; i++) {
         float shadow = 0.0;
 
-        if (spotLights[i].castShadow && shadowCount < NR_SHADOWS)
+        if (shadowCount < NR_SHADOWS)
         {
             vec3 lightDir = normalize(spotLights[i].position - FragPos);
             shadow = CalculateSpotShadow(shadowCount, norm, lightDir);

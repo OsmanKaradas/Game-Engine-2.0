@@ -5,7 +5,6 @@ public class Renderer
     private int width;
     private int height;
 
-    private LightingManager lightingManager;
     private ShadowRenderer shadowRenderer;
 
     public void Initialize(int width, int height, Shader shader, Scene scene)
@@ -13,13 +12,8 @@ public class Renderer
         this.width = width;
         this.height = height;
 
-        lightingManager = new LightingManager();
         shadowRenderer = new ShadowRenderer();
         shadowRenderer.Initialize();
-
-        lightingManager.DirectionalLight = scene.DirectionalLight;
-        lightingManager.PointLights = scene.PointLights;
-        lightingManager.SpotLights = scene.SpotLights;
 
         // Set texture units.
         shader.Use();
@@ -33,13 +27,8 @@ public class Renderer
 
     public void Render(Scene scene, Shader shader, Shader depthShader, Shader depthCubemapShader, Camera camera)
     {
-        // Update the lights.
-        lightingManager.DirectionalLight = scene.DirectionalLight;
-        lightingManager.PointLights = scene.PointLights;
-        lightingManager.SpotLights = scene.SpotLights;
-
         // 1. Render all shadow maps.
-        shadowRenderer.Render(scene, lightingManager, depthShader, depthCubemapShader);
+        shadowRenderer.Render(scene, depthShader, depthCubemapShader);
 
         // 2. Restore the window viewport.
         GL.Viewport(0, 0, width, height);
@@ -63,11 +52,13 @@ public class Renderer
         shadowRenderer.Upload(shader, scene);
 
         // Lighting uniforms.
-        lightingManager.Upload(shader);
+        scene.UploadLights(shader);
 
         // Draw objects.
         foreach (var obj in scene.GameObjects)
         {
+            if(!obj.IsActive) continue;
+
             shader.SetBool("material.useTexture", false);
             shader.SetFloat("material.shininess", 32f);
 

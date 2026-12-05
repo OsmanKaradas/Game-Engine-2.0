@@ -48,6 +48,8 @@ public class Scene
         shader.SetVector3("directionalLight.diffuse", DirectionalLight.Diffuse);
         shader.SetVector3("directionalLight.specular", DirectionalLight.Specular);
         shader.SetBool("directionalLight.castShadow", DirectionalLight.CastShadow);
+        shader.SetBool("directionalLight.isActive", DirectionalLight.IsActive);
+
     }
 
     private void UploadPointLights(Shader shader)
@@ -66,6 +68,7 @@ public class Scene
             shader.SetFloat($"{prefix}.linear", light.Linear);
             shader.SetFloat($"{prefix}.quadratic", light.Quadratic);
             shader.SetBool($"{prefix}.castShadow", light.CastShadow);
+            shader.SetBool($"{prefix}.isActive", light.IsActive);
         }
     }
 
@@ -88,7 +91,7 @@ public class Scene
             shader.SetFloat($"{prefix}.innerCutOff", MathF.Cos(MathHelper.DegreesToRadians(light.InnerCutoff)));
             shader.SetFloat($"{prefix}.outerCutOff", MathF.Cos(MathHelper.DegreesToRadians(light.OuterCutoff)));
             shader.SetBool($"{prefix}.castShadow", light.CastShadow);
-
+            shader.SetBool($"{prefix}.isActive", light.IsActive);
         }
     }
 

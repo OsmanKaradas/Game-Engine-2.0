@@ -47,7 +47,7 @@ public class SpotShadowMap
 
         foreach (var light in lights)
         {
-            if (!light.CastShadow)
+            if (!light.CastShadow || !light.IsActive)
                 continue;
 
             if (shadowIndex >= MaxShadows)
@@ -85,6 +85,8 @@ public class SpotShadowMap
 
             foreach (var obj in scene.GameObjects)
             {
+                if(!obj.IsActive) continue;
+
                 depthShader.SetMatrix4("model", obj.GetModelMatrix());
                 obj.Mesh.Draw();
             }

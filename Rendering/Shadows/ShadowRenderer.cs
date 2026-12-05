@@ -31,10 +31,10 @@ public class ShadowRenderer
         spotShadowMap.Initialize(MaxSpotShadows, ShadowWidth, ShadowHeight);
     }
 
-    public void Render(Scene scene, LightingManager lightingManager, Shader depthShader, Shader depthCubemapShader)
+    public void Render(Scene scene, Shader depthShader, Shader depthCubemapShader)
     {
         // Directional shadow map
-        Vector3 lightDirection = Vector3.Normalize(lightingManager.DirectionalLight.Direction);
+        Vector3 lightDirection = Vector3.Normalize(scene.DirectionalLight.Direction);
         Vector3 lightPosition = -lightDirection * 20f;
         Matrix4 lightView = Matrix4.LookAt(lightPosition, Vector3.Zero, Vector3.UnitY);
         Matrix4 lightProjection = Matrix4.CreateOrthographic(20f, 20f, 1f, 50f);
@@ -42,8 +42,8 @@ public class ShadowRenderer
         LightSpaceMatrix = lightView * lightProjection;
 
         directionalShadowMap.Render(scene, depthShader, LightSpaceMatrix);
-        pointShadowMap.Render(scene, lightingManager.PointLights, depthCubemapShader);
-        spotShadowMap.Render(scene, lightingManager.SpotLights, depthShader, out Matrix4[] matrices);
+        pointShadowMap.Render(scene, scene.PointLights, depthCubemapShader);
+        spotShadowMap.Render(scene, scene.SpotLights, depthShader, out Matrix4[] matrices);
 
         SpotLightSpaceMatrices = matrices;
     }
@@ -64,7 +64,7 @@ public class ShadowRenderer
         int shadowIndex = 0;
         foreach (var light in scene.SpotLights)
         {
-            if (!light.CastShadow || shadowIndex >= MaxSpotShadows)
+            if (!light.CastShadow || !light.IsActive || shadowIndex >= MaxSpotShadows)
                 continue;
             shader.SetMatrix4($"spotLightSpaceMatrices[{shadowIndex}]", SpotLightSpaceMatrices[shadowIndex]);
             shadowIndex++;

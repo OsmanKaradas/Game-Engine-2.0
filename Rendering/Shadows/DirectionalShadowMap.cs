@@ -53,6 +53,8 @@ public class DirectionalShadowMap
 
     public void Render(Scene scene, Shader depthShader, Matrix4 lightSpaceMatrix)
     {
+        if(!scene.DirectionalLight.IsActive) return;
+
         GL.Viewport(0, 0, ShadowWidth, ShadowHeight);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
         GL.Clear(ClearBufferMask.DepthBufferBit);
@@ -62,6 +64,8 @@ public class DirectionalShadowMap
 
         foreach (var obj in scene.GameObjects)
         {
+            if(!obj.IsActive) continue;
+
             depthShader.SetMatrix4("model", obj.GetModelMatrix());
             obj.Mesh.Draw();
         }
