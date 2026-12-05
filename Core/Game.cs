@@ -82,7 +82,7 @@ public class Game : GameWindow
         {
             Direction = new(-0.2f, -0.5f, -0.3f),
             Ambient = new(0.05f),
-            Diffuse = new(0.15f),
+            Diffuse = new(0.01f),
             Specular = new(0.15f)
         });
 
