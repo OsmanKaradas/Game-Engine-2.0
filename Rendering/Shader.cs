@@ -5,7 +5,7 @@ public class Shader
     public int Handle;
     private bool disposed = false;
 
-    public Shader(string vertexPath, string fragmentPath)
+    public Shader(string vertexPath, string fragmentPath, string? geometryPath = null)
     {
         string VertexShaderSource = File.ReadAllText("Assets/Shaders/" + vertexPath);
         string FragmentShaderSource = File.ReadAllText("Assets/Shaders/" + fragmentPath);
@@ -15,6 +15,8 @@ public class Shader
 
         int FragmentShader = GL.CreateShader(ShaderType.FragmentShader);
         GL.ShaderSource(FragmentShader, FragmentShaderSource);
+
+
 
         GL.CompileShader(VertexShader);
 
@@ -34,10 +36,28 @@ public class Shader
             Console.WriteLine(infoLog);
         }
 
+        int GeometryShader = -1;
+
+        if(geometryPath != null)
+        {
+            string GeometryShaderSource = File.ReadAllText("Assets/Shaders/" + geometryPath);
+            GeometryShader = GL.CreateShader(ShaderType.GeometryShader);
+            GL.ShaderSource(GeometryShader, GeometryShaderSource);
+            GL.CompileShader(GeometryShader);
+            GL.GetShader(GeometryShader, ShaderParameter.CompileStatus, out int succesGeom);
+            if (succesGeom == 0)
+            {
+                string infoLog = GL.GetShaderInfoLog(GeometryShader);
+                Console.WriteLine(infoLog);
+            }
+        }
+
         Handle = GL.CreateProgram();
 
         GL.AttachShader(Handle, VertexShader);
         GL.AttachShader(Handle, FragmentShader);
+        if(GeometryShader != -1)
+            GL.AttachShader(Handle, GeometryShader);
 
         GL.LinkProgram(Handle);
 
@@ -50,8 +70,14 @@ public class Shader
 
         GL.DetachShader(Handle, VertexShader);
         GL.DetachShader(Handle, FragmentShader);
-        GL.DeleteShader(FragmentShader);
         GL.DeleteShader(VertexShader);
+        GL.DeleteShader(FragmentShader);
+
+        if(GeometryShader != -1)
+        {
+            GL.DetachShader(Handle, GeometryShader);
+            GL.DeleteShader(GeometryShader);
+        }
     }
     ~Shader()
     {

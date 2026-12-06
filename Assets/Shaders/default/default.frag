@@ -2,10 +2,11 @@
 
 out vec4 FragColor;
 
-in vec2 texCoord;
-in vec3 Normal;
 in vec3 FragPos;
 in vec4 FragPosLightSpace;
+
+in vec2 TexCoord;
+in vec3 Normal;
 
 struct Material {
     sampler2D diffuse;
@@ -74,7 +75,7 @@ const int NR_SPOT_LIGHTS = 20;
 uniform int spotLightsCount;
 uniform SpotLight spotLights[NR_SPOT_LIGHTS];
 
-uniform float pointShadowFarPlane;
+uniform float farPlane;
 
 uniform sampler2D dirShadowTexture;
 
@@ -144,7 +145,7 @@ float shadowCalc(int index, vec3 lightPos)
     radius *= clamp(length(viewPos - FragPos), 0.2, 6);
     for(int i = 0; i < samples; ++i) {
         float depth = texture(pointShadowTexture, vec4(fragToLight + offsets[i] * radius, index)).r;
-        depth *= pointShadowFarPlane;
+        depth *= farPlane;
         shadow += (depth + bias < length(fragToLight)) ? 1.0 : 0.0;
     }
 
@@ -216,22 +217,25 @@ float CalculateDirShadow(vec3 normal, vec3 lightDir)
     return shadow / float(SAMPLE_COUNT);
 }
 
-float CalculatePointShadow(int index, vec3 lightPos)
+float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
 {
     if(!pointLights[index].castShadow || !pointLights[index].isActive) return 0.0f;
 
     vec3 fragToLight = FragPos - lightPos;
     float currentDepth = length(fragToLight);
 
-    if (currentDepth >= pointShadowFarPlane)
+    if (currentDepth >= farPlane)
         return 0.0;
 
     vec3 sampleDir = normalize(fragToLight);
 
-    float bias = Bias;
+    vec3 lightVec = lightPos - FragPos;
+    vec3 lightDirection = normalize(lightVec);
+
+    float bias = max(Bias * (1.0 - dot(normal, lightDirection)), Bias / 100);
     float radius = Radius;
     int samples = Samples;
-    float shadow = 0.0f;
+    float shadow = 0.0;
 
     // Construct tangent basis
     vec3 up = abs(sampleDir.y) < 0.999
@@ -261,7 +265,7 @@ float CalculatePointShadow(int index, vec3 lightPos)
         float closestDepth = texture(
             pointShadowTexture,
             vec4(direction, float(index))
-        ).r * pointShadowFarPlane;
+        ).r * farPlane;
 
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
     }
@@ -325,8 +329,8 @@ vec3 CalculateDirectionalLight(vec3 normal, vec3 viewDir)
     vec3 reflectDir = reflect(-lightDir, normal);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess);
 
-    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, texCoord).rgb : vec3(1.0);
-    vec3 specularColor = material.useTexture ? texture(material.specular, texCoord).rgb : vec3(1.0);
+    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, TexCoord).rgb : vec3(1.0);
+    vec3 specularColor = material.useTexture ? texture(material.specular, TexCoord).rgb : vec3(1.0);
 
     vec3 ambient  = directionalLight.ambient  * diffuseColor;
     vec3 diffuse  = directionalLight.diffuse  * diff * diffuseColor;
@@ -351,8 +355,8 @@ vec3 CalculatePointLight(PointLight light, vec3 normal, vec3 viewDir, float shad
     float diff = max(dot(normal, lightDir), 0.0);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess);
 
-    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, texCoord).rgb : vec3(1.0);
-    vec3 specularColor = material.useTexture ? texture(material.specular, texCoord).rgb : vec3(1.0);
+    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, TexCoord).rgb : vec3(1.0);
+    vec3 specularColor = material.useTexture ? texture(material.specular, TexCoord).rgb : vec3(1.0);
 
     vec3 ambient  = light.ambient  * diffuseColor;
     vec3 diffuse  = light.diffuse  * diff * diffuseColor;
@@ -378,8 +382,8 @@ vec3 CalculateSpotLight(SpotLight light, vec3 normal, vec3 viewDir, float shadow
 
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * distance * distance);
 
-    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, texCoord).rgb : vec3(1.0);
-    vec3 specularColor = material.useTexture ? texture(material.specular, texCoord).rgb : vec3(1.0);
+    vec3 diffuseColor = material.useTexture ? texture(material.diffuse, TexCoord).rgb : vec3(1.0);
+    vec3 specularColor = material.useTexture ? texture(material.specular, TexCoord).rgb : vec3(1.0);
 
     vec3 ambient = light.ambient * diffuseColor * intensity;
     vec3 diffuse = light.diffuse * diff * diffuseColor * intensity;
@@ -402,7 +406,7 @@ void main()
 
         if (shadowCount < NR_SHADOWS)
         {
-            shadow = CalculatePointShadow(shadowCount, pointLights[i].position);
+            shadow = CalculatePointShadow(shadowCount, pointLights[i].position, norm);
             shadowCount++;
         }
 

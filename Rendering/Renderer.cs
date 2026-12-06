@@ -27,12 +27,15 @@ public class Renderer
 
     public void Render(Scene scene, Shader shader, Shader depthShader, Shader depthCubemapShader, Camera camera)
     {
+        GL.CullFace(TriangleFace.Front);
         // 1. Render all shadow maps.
         shadowRenderer.Render(scene, depthShader, depthCubemapShader);
+        GL.CullFace(TriangleFace.Back);
 
         // 2. Restore the window viewport.
         GL.Viewport(0, 0, width, height);
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+
         // 3. Render the visible scene.
         RenderScene(scene, shader, camera);
     }
@@ -45,7 +48,7 @@ public class Renderer
         shader.SetMatrix4("projection", camera.GetProjectionMatrix((float)width / (float)height));
         shader.SetMatrix4("view", camera.GetViewMatrix());
         shader.SetVector3("viewPos", camera.Position);
-        shader.SetFloat("pointShadowFarPlane", 25f);
+        shader.SetFloat("farPlane", 25f);
 
         // Shadow maps.
         shadowRenderer.BindShadowMaps();

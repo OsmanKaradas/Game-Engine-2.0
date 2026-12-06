@@ -6,7 +6,7 @@ namespace Rendering
 {
     public class Mesh
     {
-        const int stride = 8; // POSITION (3), UV(2), NORMAL(2)
+        const int stride = 16; // POSITION (3), UV(2), NORMAL(2), JointIDs(4), Weights(4)
         private readonly VAO vao;
         private readonly VBO vbo;
         private readonly EBO ebo;
@@ -14,11 +14,10 @@ namespace Rendering
         private uint[] indices;
         public Vector3 minBounds;
         public Vector3 maxBounds;
-
         public Mesh(float[] vertices, uint[] indices)
         {
-
             this.indices = indices;
+
             // float[] to Vertex[]
             if (vertices.Length % stride != 0)
                 throw new ArgumentException("Invalid vertex data!");
@@ -49,11 +48,14 @@ namespace Rendering
 
         public Mesh(SharpGLTF.Schema2.Mesh mesh)
         {
-            LoadGltfModel(mesh, out indices, out Vector3[] positions, out Vector2[] uvs, out Vector3[] normals);
+            LoadGltfModel(mesh, out indices, out Vector3[] positions, out Vector2[] uvs, out Vector3[] normals, out Vector4i[] jointIDs, out Vector4[] weights);
+            Console.WriteLine($"Position Count: {positions.Length}");
+            Console.WriteLine($"jointIDs Count: {jointIDs.Length}");
+
             vertices = new Vertex[positions.Length];
             for(int i = 0; i < vertices.Length; i++)
             {
-                vertices[i] = new(positions[i], uvs[i], normals[i]);
+                vertices[i] = new(positions[i], uvs[i], normals[i], jointIDs[i], weights[i]);
             }
 
             float[] tempVertices = new float[vertices.Length * stride];
@@ -70,6 +72,16 @@ namespace Rendering
                 tempVertices[n + 5] = vertices[i].Normal.X;
                 tempVertices[n + 6] = vertices[i].Normal.Y;
                 tempVertices[n + 7] = vertices[i].Normal.Z;
+
+                tempVertices[n + 8] = vertices[i].JointIDs.X;
+                tempVertices[n + 9] = vertices[i].JointIDs.Y;
+                tempVertices[n + 10] = vertices[i].JointIDs.Z;
+                tempVertices[n + 11] = vertices[i].JointIDs.W;
+
+                tempVertices[n + 12] = vertices[i].Weights.X;
+                tempVertices[n + 13] = vertices[i].Weights.Y;
+                tempVertices[n + 14] = vertices[i].Weights.Z;
+                tempVertices[n + 15] = vertices[i].Weights.W;
 
                 n += stride;
             }
@@ -95,24 +107,31 @@ namespace Rendering
             ebo.Delete();
         }
 
-        private void LoadGltfModel(SharpGLTF.Schema2.Mesh mesh, out uint[] Indices, out Vector3[] Positions, out Vector2[] UVs, out Vector3[] Normals)
+        private void LoadGltfModel(SharpGLTF.Schema2.Mesh mesh, out uint[] Indices, out Vector3[] Positions, out Vector2[] UVs, out Vector3[] Normals, out Vector4i[] JointIDs, out Vector4[] Weights)
         {
             // Load the model
             var positions = new List<Vector3>();
             var indices = new List<uint>();
             var uvs = new List<Vector2>();
             var normals = new List<Vector3>();
+            var jointIDs = new List<Vector4i>();
+            var weights = new List<Vector4>();
 
             foreach (var prim in mesh.Primitives)
             {
                 var positionAccessor = prim.GetVertexAccessor("POSITION");
                 var uvAccesor = prim.GetVertexAccessor("TEXCOORD_0");
                 var normalAccesor = prim.GetVertexAccessor("NORMAL");
+                var boneAccesor = prim.GetVertexAccessor("JOINTS_0");
+                var weightsAcessor = prim.GetVertexAccessor("WEIGHTS_0");
 
-                // Extract vertices
+                // Extract vertices & Set Bounds
                 foreach (var pos in positionAccessor.AsVector3Array())
                 {
                     positions.Add(new(pos.X, pos.Y, pos.Z));
+
+                    minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                    maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
                 }
 
 
@@ -145,6 +164,21 @@ namespace Rendering
                     if (indices[i] >= positions.Count)
                         throw new InvalidDataException($"Index out of range in model '{mesh.Name}': index {indices[i]} >= vertex count {positions.Count}");
                 }
+
+                if (boneAccesor != null && weightsAcessor != null)
+                {
+                    var jointsArray = boneAccesor.AsVector4Array();
+                    var weightsArray = weightsAcessor.AsVector4Array();
+
+                    for (int i = 0; i < jointsArray.Count; i++)
+                    {
+                        var j = jointsArray[i];
+                        var w = weightsArray[i];
+
+                        jointIDs.Add(new Vector4i((int)j.X, (int)j.Y, (int)j.Z, (int)j.W));
+                        weights.Add(new Vector4(w.X, w.Y, w.Z, w.W));
+                    }
+                }
             }
 
             while (uvs.Count < positions.Count) uvs.Add(Vector2.Zero);
@@ -155,10 +189,16 @@ namespace Rendering
                 normals = CalculateSmoothNormals(positions, indices);
             }
 
+            while(jointIDs.Count < positions.Count) jointIDs.Add(Vector4i.Zero);
+
+            while(weights.Count < positions.Count) weights.Add(Vector4i.Zero);
+
             Indices = indices.ToArray();
             Positions = positions.ToArray();
             UVs = uvs.ToArray();
             Normals = normals.ToArray();
+            JointIDs = jointIDs.ToArray();
+            Weights = weights.ToArray();
         }
 
         private static List<Vector3> CalculateSmoothNormals(List<Vector3> positions, List<uint> indices)
@@ -202,17 +242,25 @@ namespace Rendering
 
             int strideSize = stride * sizeof(float);
 
-            // Position: attribute 0, offset 0
+            // Position: attribute 0
             GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, strideSize, 0);
             GL.EnableVertexAttribArray(0);
 
-            // UV: attribute 1, offset 3 floats
+            // UV: attribute 1
             GL.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, strideSize, 3 * sizeof(float));
             GL.EnableVertexAttribArray(1);
 
-            // Normal: attribute 2, offset 5 floats
+            // Normal: attribute 2
             GL.VertexAttribPointer(2, 3, VertexAttribPointerType.Float, false, strideSize, 5 * sizeof(float));
             GL.EnableVertexAttribArray(2);
+
+            // JointIDs: attribute 3
+            GL.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, strideSize, 8 * sizeof(float));
+            GL.EnableVertexAttribArray(3);
+
+            // Weights: attribute 4
+            GL.VertexAttribPointer(4, 4, VertexAttribPointerType.Float, false, strideSize, 12 * sizeof(float));
+            GL.EnableVertexAttribArray(4);
 
             VAO.Unbind();
             VBO.Unbind();

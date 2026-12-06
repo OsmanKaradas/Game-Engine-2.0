@@ -17,13 +17,13 @@ public class Game : GameWindow
     Texture diffuseTexture, specularTexture;
     Camera camera;
     float deltaTime = 0f;
-    Mesh cubeMesh, planeMesh, sphereMesh;
+    Mesh cubeMesh, planeMesh;
     Scene scene = new Scene();
     Renderer renderer = new Renderer();
     ImGuiManager uiManager = new();
 
     float bias = 0.1f, radius = 0.01f;
-    int samples = 8;
+    int samples = 6;
 
     public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
@@ -57,17 +57,13 @@ public class Game : GameWindow
         Model.CreatePlane(out vertices, out indices);
         planeMesh = new(vertices, indices);
 
-        Model.CreateSphere(32, out vertices, out indices);
-        sphereMesh = new(vertices, indices);
-
         scene.AddGameObject(new(){ Mesh = cubeMesh, Position = new(0f, 0.5f, -2.5f), Name = "Cube"});
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(4f, 0f, -2f), Name = "Cube1"});
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(-2f, 0f, 2f), Name = "Cube2"});
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(6f, 0f, 5f), Name = "Cube3" });
         scene.AddGameObject(new() { Mesh = planeMesh, Position = new(0f, -0.5f, 0f), Scale = new(20f, 1f, 20f), Name = "Ground" });
-        scene.AddGameObject(new() { Mesh = sphereMesh, Scale = new(0.1f), Name = "Spotlight" });
 
-        var gunImport = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/cube.glb");
+        var gunImport = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/cubeArmature.glb");
         Mesh gunMesh = new(gunImport.LogicalMeshes[0]);
         scene.AddGameObject(new() { Mesh = gunMesh, Position = new(2f, 0f, 5f), Name = "Blender Import"});
 
@@ -90,6 +86,7 @@ public class Game : GameWindow
             Console.WriteLine($"        UV: {vert.UV.X}, {vert.UV.Y}");
             Console.WriteLine($"        Normal: {vert.Normal.X}, {vert.Normal.Y}, {vert.Normal.Z}");
         }
+
         //  ----------------------------------------------- TEXTURES -------------------------------------------------
 
         shader.Use();
@@ -198,7 +195,6 @@ public class Game : GameWindow
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed; }
 
         scene.GameObjects[0].Rotation = scene.GameObjects[0].Rotation + new Vector3(0.5f * deltaTime, 0f, 0f);
-        scene.GameObjects[5].Position = scene.SpotLights[0].Position;
     }
 
     protected override void OnFramebufferResize(FramebufferResizeEventArgs e)
@@ -216,7 +212,6 @@ public class Game : GameWindow
 
         cubeMesh?.Delete();
         planeMesh?.Delete();
-        sphereMesh?.Delete();
 
         shader?.Delete();
         depthShader?.Delete();

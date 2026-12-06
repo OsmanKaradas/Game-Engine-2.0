@@ -17,6 +17,8 @@ public class ShadowRenderer
 
     public Matrix4[] SpotLightSpaceMatrices { get; private set; } = new Matrix4[MaxSpotShadows];
 
+    private int CubeMap;
+
     public ShadowRenderer()
     {
         directionalShadowMap = new DirectionalShadowMap();
@@ -69,6 +71,16 @@ public class ShadowRenderer
             shader.SetMatrix4($"spotLightSpaceMatrices[{shadowIndex}]", SpotLightSpaceMatrices[shadowIndex]);
             shadowIndex++;
         }
+
+        /*
+        for (int i = 0; i < scene.PointLights.Count; i++)
+        {
+            int shadowLayer = i < pointShadowLayerByLight.Length
+                ? pointShadowLayerByLight[i]
+                : -1;
+            shader.SetInt($"pointLightShadowLayer[{i}]", shadowLayer);
+        }
+        */
     }
 
     public void Dispose()
