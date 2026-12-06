@@ -107,9 +107,11 @@ public class Armature
             }
         }
 
-        GL.UseProgram(shader.Handle);
+        shader.Use();
         int loc = GL.GetUniformLocation(shader.Handle, "jointTransforms");
         GL.UniformMatrix4(loc, finalMatrices.Length, false, f);
+
+        shader.SetInt("jointCount", joints.Count);
     }
 
     private Matrix4 GetFinalMatrix(Joint joint)

@@ -87,6 +87,8 @@ public class SpotShadowMap
             {
                 if(!obj.IsActive) continue;
 
+                if(obj.armature != null) obj.armature.UploadTransforms(depthShader);
+
                 depthShader.SetMatrix4("model", obj.GetModelMatrix());
                 obj.Mesh.Draw();
             }

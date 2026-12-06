@@ -62,17 +62,10 @@ public class Game : GameWindow
 
         var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mixamoAnim.glb");
         Mesh importedMesh = new(import.LogicalMeshes[0]);
-        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, 0f, 5f), Scale = new(0.01f, 0.01f, 0.01f), Name = "Blender Import"});
+        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 5f), Name = "Blender Import"});
 
         Armature armature = new(import.LogicalSkins[0]);
         scene.GameObjects.Last().armature = armature;
-
-        Animator animator = new(armature);
-        animator.AddAnimation(import.LogicalAnimations[0]);
-        animator.AddAnimation(import.LogicalAnimations[1]);
-        animator.animations["Idle"].loop = true;
-        animator.animations["Walk"].loop = true;
-        animator.Play(animator.animations["Idle"]);
 
         /*
         Console.WriteLine("Blender Cube\n");
@@ -170,7 +163,6 @@ public class Game : GameWindow
         base.OnUpdateFrame(e);
 
         Time.Update(e.Time);
-        Animator.Update();
 
         if (KeyboardState.IsKeyDown(Keys.Escape))
         {
@@ -225,7 +217,11 @@ public class Game : GameWindow
 
         GameObject gameObject = scene.GameObjects.Last();
 
-        ImGui.Text(gameObject.Name);
+        string text = gameObject.Name;
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X) * 0.5f);
+        ImGui.TextUnformatted(text);
+
+        if(ImGui.Button("Reset Pose")) gameObject.armature.SetBindPose();
 
         int i = 0;
         foreach(var joint in gameObject.armature.joints.Values)
@@ -237,29 +233,24 @@ public class Game : GameWindow
                 var position = new System.Numerics.Vector3(
                     joint.Position.X, joint.Position.Y, joint.Position.Z);
 
-                if(ImGui.DragFloat3("Position", ref position, 0.05f)){
+                if(ImGui.DragFloat3("Position", ref position, 0.005f)){
                     joint.Position = new(position.X, position.Y, position.Z);
-                    scene.GameObjects.Last().armature.UploadTransforms(shader);
                 }
 
                 var rotation = new System.Numerics.Vector3(
                     joint.Rotation.X, joint.Rotation.Y, joint.Rotation.Z);
 
-                if(ImGui.DragFloat3("Rotation", ref rotation, 0.05f)){
-                    joint.Rotation = new(rotation.X, rotation.Y, rotation.Z);
-                    scene.GameObjects.Last().armature.UploadTransforms(shader);
+                if(ImGui.DragFloat3("Rotation", ref rotation, 0.005f)){
+                    joint.Rotation = new(rotation.X, rotation.Y, rotation.Z, 1.0f);
                 }
 
                 var scale = new System.Numerics.Vector3(
                     joint.Scale.X, joint.Scale.Y, joint.Scale.Z);
 
-                if(ImGui.DragFloat3("Scale", ref scale, 0.05f)){
+                if(ImGui.DragFloat3("Scale", ref scale, 0.005f)){
                     joint.Scale = new(scale.X, scale.Y, scale.Z);
-                    scene.GameObjects.Last().armature.UploadTransforms(shader);
                 }
             }
-
-
             ImGui.PopID();
             i++;
         }

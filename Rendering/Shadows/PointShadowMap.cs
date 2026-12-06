@@ -120,6 +120,8 @@ public class PointShadowMap
                 {
                     if(!obj.IsActive) continue;
 
+                    if(obj.armature != null) obj.armature.UploadTransforms(depthCubemapShader);
+
                     depthCubemapShader.SetMatrix4("model", obj.GetModelMatrix());
                     obj.Mesh.Draw();
                 }

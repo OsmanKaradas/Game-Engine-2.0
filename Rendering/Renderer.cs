@@ -62,6 +62,8 @@ public class Renderer
         {
             if(!obj.IsActive) continue;
 
+            if(obj.armature != null) obj.armature.UploadTransforms(shader);
+
             shader.SetBool("material.useTexture", false);
             shader.SetFloat("material.shininess", 32f);
 
