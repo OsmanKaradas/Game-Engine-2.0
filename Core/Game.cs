@@ -10,19 +10,16 @@ using ImGUI;
 public class Game : GameWindow
 {
     int width, height;
-    private float fpsTimer = 0f, displayedFPS = 0f;
-    private int frameCount = 0;
 
     Shader shader, depthShader, depthCubemapShader;
     Texture diffuseTexture, specularTexture;
     Camera camera;
-    float deltaTime = 0f;
     Mesh cubeMesh, planeMesh;
     Scene scene = new Scene();
     Renderer renderer = new Renderer();
     ImGuiManager uiManager = new();
 
-    float bias = 0.1f, radius = 0.01f;
+    float bias = 0.2f, radius = 0.01f;
     int samples = 6;
 
     public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
@@ -63,14 +60,25 @@ public class Game : GameWindow
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(6f, 0f, 5f), Name = "Cube3" });
         scene.AddGameObject(new() { Mesh = planeMesh, Position = new(0f, -0.5f, 0f), Scale = new(20f, 1f, 20f), Name = "Ground" });
 
-        var gunImport = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/cubeArmature.glb");
-        Mesh gunMesh = new(gunImport.LogicalMeshes[0]);
-        scene.AddGameObject(new() { Mesh = gunMesh, Position = new(2f, 0f, 5f), Name = "Blender Import"});
+        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mixamoAnim.glb");
+        Mesh importedMesh = new(import.LogicalMeshes[0]);
+        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, 0f, 5f), Scale = new(0.01f, 0.01f, 0.01f), Name = "Blender Import"});
 
+        Armature armature = new(import.LogicalSkins[0]);
+        scene.GameObjects.Last().armature = armature;
+
+        Animator animator = new(armature);
+        animator.AddAnimation(import.LogicalAnimations[0]);
+        animator.AddAnimation(import.LogicalAnimations[1]);
+        animator.animations["Idle"].loop = true;
+        animator.animations["Walk"].loop = true;
+        animator.Play(animator.animations["Idle"]);
+
+        /*
         Console.WriteLine("Blender Cube\n");
-        for(int i = 0; i < gunMesh.vertices.Length; i++)
+        for(int i = 0; i < importedMesh.vertices.Length; i++)
         {
-            Vertex vert = gunMesh.vertices[i];
+            Vertex vert = importedMesh.vertices[i];
             Console.WriteLine($"Vertex {i}:");
             Console.WriteLine($"        Position: {vert.Position.X}, {vert.Position.Y}, {vert.Position.Z}");
             Console.WriteLine($"        UV: {vert.UV.X}, {vert.UV.Y}");
@@ -86,7 +94,7 @@ public class Game : GameWindow
             Console.WriteLine($"        UV: {vert.UV.X}, {vert.UV.Y}");
             Console.WriteLine($"        Normal: {vert.Normal.X}, {vert.Normal.Y}, {vert.Normal.Z}");
         }
-
+        */
         //  ----------------------------------------------- TEXTURES -------------------------------------------------
 
         shader.Use();
@@ -123,11 +131,9 @@ public class Game : GameWindow
         scene.AddSpotLight(new(){
             Position = new(-5f, 4f, 2f),
             Direction = new(0f, -1f, 0f),
-            Diffuse = new(0.2f, 0.1f, 1.1f)
-            /*
+            Diffuse = new(0.2f, 0.1f, 1.1f),
             Linear = 0.045f,
             Quadratic = 0.0075f,
-            */
         });
 
         //  ----------------------------------------------- RENDERER -------------------------------------------------
@@ -140,7 +146,7 @@ public class Game : GameWindow
     protected override void OnRenderFrame(FrameEventArgs e)
     {
         base.OnRenderFrame(e);
-        frameCount++;
+        Time.frames++;
 
         shader.Use();
         shader.SetFloat("Bias", bias);
@@ -153,6 +159,7 @@ public class Game : GameWindow
         DrawLightingWindow();
         DisplayFps();
         SceneControls();
+        ArmatureTest();
         uiManager.Render();
 
         SwapBuffers();
@@ -161,16 +168,9 @@ public class Game : GameWindow
     protected override void OnUpdateFrame(FrameEventArgs e)
     {
         base.OnUpdateFrame(e);
-        deltaTime = (float)e.Time;
-        frameCount++;
-        fpsTimer += deltaTime;
 
-        if (fpsTimer >= 0.5f)
-        {
-            displayedFPS = frameCount;
-            frameCount = 0;
-            fpsTimer = 0f;
-        }
+        Time.Update(e.Time);
+        Animator.Update();
 
         if (KeyboardState.IsKeyDown(Keys.Escape))
         {
@@ -186,7 +186,7 @@ public class Game : GameWindow
                 KeyboardState.IsKeyDown(Keys.D),
                 KeyboardState.IsKeyDown(Keys.Space),
                 KeyboardState.IsKeyDown(Keys.LeftShift),
-                deltaTime
+                Time.deltaTime
             );
             camera.Look(MouseState.Delta.X, MouseState.Delta.Y);
         }
@@ -194,7 +194,7 @@ public class Game : GameWindow
         if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal; }
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed; }
 
-        scene.GameObjects[0].Rotation = scene.GameObjects[0].Rotation + new Vector3(0.5f * deltaTime, 0f, 0f);
+        scene.GameObjects[0].Rotation = scene.GameObjects[0].Rotation + new Vector3(0.5f * Time.deltaTime, 0f, 0f);
     }
 
     protected override void OnFramebufferResize(FramebufferResizeEventArgs e)
@@ -219,13 +219,59 @@ public class Game : GameWindow
 
         base.OnUnload();
     }
+    private void ArmatureTest()
+    {
+        ImGui.Begin("ArmatureTest", ImGuiWindowFlags.NoCollapse);
 
+        GameObject gameObject = scene.GameObjects.Last();
+
+        ImGui.Text(gameObject.Name);
+
+        int i = 0;
+        foreach(var joint in gameObject.armature.joints.Values)
+        {
+            ImGui.PushID(i);
+
+            if (ImGui.CollapsingHeader(joint.Name))
+            {
+                var position = new System.Numerics.Vector3(
+                    joint.Position.X, joint.Position.Y, joint.Position.Z);
+
+                if(ImGui.DragFloat3("Position", ref position, 0.05f)){
+                    joint.Position = new(position.X, position.Y, position.Z);
+                    scene.GameObjects.Last().armature.UploadTransforms(shader);
+                }
+
+                var rotation = new System.Numerics.Vector3(
+                    joint.Rotation.X, joint.Rotation.Y, joint.Rotation.Z);
+
+                if(ImGui.DragFloat3("Rotation", ref rotation, 0.05f)){
+                    joint.Rotation = new(rotation.X, rotation.Y, rotation.Z);
+                    scene.GameObjects.Last().armature.UploadTransforms(shader);
+                }
+
+                var scale = new System.Numerics.Vector3(
+                    joint.Scale.X, joint.Scale.Y, joint.Scale.Z);
+
+                if(ImGui.DragFloat3("Scale", ref scale, 0.05f)){
+                    joint.Scale = new(scale.X, scale.Y, scale.Z);
+                    scene.GameObjects.Last().armature.UploadTransforms(shader);
+                }
+            }
+
+
+            ImGui.PopID();
+            i++;
+        }
+
+        ImGui.End();
+    }
     public void DisplayFps()
     {
         ImGui.Begin("FPS", ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
         ImGui.PushFont(uiManager.Fonts[0]);
-        ImGui.Text($"FPS: {displayedFPS:F0}");
-        ImGui.Text($"Frame time: {1000f / Math.Max(displayedFPS, 1f):F2} ms");
+        ImGui.Text($"FPS: {Time.fps:F0}");
+        ImGui.Text($"Frame time: {1000f / Math.Max(Time.fps, 1f):F2} ms");
         ImGui.PopFont();
         ImGui.End();
     }

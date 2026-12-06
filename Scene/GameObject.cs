@@ -4,6 +4,8 @@ using Rendering;
 public class GameObject
 {
     public Mesh Mesh {get; set;}
+    public Armature armature {get; set;}
+
     public Material Material {get; set;}
     public Vector3 Position {get; set;} = Vector3.Zero;
     public Vector3 Rotation {get; set;} = Vector3.Zero;

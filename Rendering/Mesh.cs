@@ -49,8 +49,6 @@ namespace Rendering
         public Mesh(SharpGLTF.Schema2.Mesh mesh)
         {
             LoadGltfModel(mesh, out indices, out Vector3[] positions, out Vector2[] uvs, out Vector3[] normals, out Vector4i[] jointIDs, out Vector4[] weights);
-            Console.WriteLine($"Position Count: {positions.Length}");
-            Console.WriteLine($"jointIDs Count: {jointIDs.Length}");
 
             vertices = new Vertex[positions.Length];
             for(int i = 0; i < vertices.Length; i++)
