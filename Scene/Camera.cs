@@ -98,7 +98,7 @@ public class Camera
     {
         public float currentSpeed = 0f;
 
-        private const float maxSpeed = 10f;
+        private const float maxSpeed = 12f;
         private const float maxAcceleration = 24f;
         private const float deceleration = 8f;
 

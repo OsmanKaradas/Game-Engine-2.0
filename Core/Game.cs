@@ -69,9 +69,9 @@ public class Game : GameWindow
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(6f, 0f, 5f), Name = "Cube3" });
         scene.AddGameObject(new() { Mesh = planeMesh, Position = new(0f, -0.5f, 0f), Scale = new(20f, 1f, 20f), Name = "Ground" });
 
-        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin.glb");
+        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin-rigged-v5.glb");
         Mesh importedMesh = new(import.LogicalMeshes[0]);
-        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 4f), Name = "Blender Import"});
+        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 4f), Rotation = new(0f, 3f, 0f), Scale = new(0.02f), Name = "Blender Import"});
 
         Armature armature = new(import.LogicalSkins[0]);
         scene.GameObjects.Last().armature = armature;
@@ -187,6 +187,7 @@ public class Game : GameWindow
 
         Time.Update(e.Time);
         Animator.Update();
+
         if (KeyboardState.IsKeyDown(Keys.Escape))
         {
             Close();
@@ -241,7 +242,7 @@ public class Game : GameWindow
         ImGuiManager.TextCentered($"Camera Statistics");
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
         ImGui.Text($"Position: {camera.Position:F0}");
-        ImGui.Text($"Speed: {camera.movement.currentSpeed:F2}");
+        ImGui.Text($"Speed: {camera.movement.currentSpeed:F1}");
         ImGui.End();
     }
 
