@@ -24,63 +24,119 @@ using OpenTK.Mathematics;
 
         public static void Update()
         {
-            foreach(Animator a in animators)
+            foreach (Animator a in animators)
             {
                 if (a.armature == null || a.currentClip == null)
                     continue;
 
-                a.currentTime += Time.deltaTime;
+                float dt = Time.deltaTime;
 
-                // Handle looping or stopping
+                // Advance current animation
+                a.currentTime += dt;
+
                 if (a.currentClip.loop)
+                {
                     a.currentTime %= a.currentClip.duration;
+                }
                 else if (a.currentTime >= a.currentClip.duration)
                 {
                     a.Stop();
                     continue;
                 }
 
-                bool blending = a.nextClip != null;
-
-                if (blending)
+                // Normal animation playback
+                if (a.nextClip == null)
                 {
-                    if (a.nextClip!.loop)
-                        a.nextClipTime %= a.nextClip.duration;
-                    else if (a.nextClipTime >= a.nextClip.duration)
-                        a.nextClipTime = a.nextClip.duration;
-                    a.blendTime += Time.deltaTime;
-                    float blendFactor = Math.Clamp(a.blendTime / a.blendDuration, 0f, 1f);
-                    blendFactor = blendFactor * blendFactor * (3f - 2f * blendFactor);
-                    a.nextClipTime += Time.deltaTime;
+                    a.SampleClip(
+                        a.currentClip,
+                        a.currentTime,
+                        out var pos,
+                        out var rot,
+                        out var scale
+                    );
 
-                    a.SampleClip(a.currentClip, a.currentTime, out var pos1, out var rot1, out var scale1);
-                    a.SampleClip(a.nextClip!, a.nextClipTime, out var pos2, out var rot2, out var scale2);
-
-                    foreach (var joint in a.armature.joints.Values)
-                    {
-                        string name = joint.Name;
-                        joint.Position = Vector3.Lerp(pos1[name], pos2[name], blendFactor);
-                        joint.Rotation = Quaternion.Slerp(rot1[name], rot2[name], blendFactor);
-                        joint.Scale = Vector3.Lerp(scale1[name], scale2[name], blendFactor);
-                    }
-
-                    if (blendFactor >= 1f)
-                    {
-                        a.currentClip = a.nextClip!;
-                        a.nextClip = null;
-                        a.currentTime = a.nextClipTime;
-                        a.blendTime = 0f;
-                    }
-                }
-                else
-                {
-                    a.SampleClip(a.currentClip, a.currentTime, out var pos, out var rot, out var scale);
                     foreach (var joint in a.armature.joints)
                     {
                         joint.Value.Position = pos[joint.Key];
                         joint.Value.Rotation = rot[joint.Key];
                         joint.Value.Scale = scale[joint.Key];
                     }
+
+                    continue;
+                }
+
+                // Advance next animation
+                a.nextClipTime += dt;
+
+                if (a.nextClip.loop)
+                {
+                    a.nextClipTime %= a.nextClip.duration;
+                }
+                else
+                {
+                    a.nextClipTime = Math.Min(
+                        a.nextClipTime,
+                        a.nextClip.duration
+                    );
+                }
+
+                // Calculate blend factor
+                a.blendTime += dt;
+
+                float blendFactor = Math.Clamp(
+                    a.blendTime / a.blendDuration,
+                    0f,
+                    1f
+                );
+
+                // Smoothstep
+                blendFactor = blendFactor * blendFactor *
+                            (3f - 2f * blendFactor);
+
+                // Sample both animations
+                a.SampleClip(
+                    a.currentClip,
+                    a.currentTime,
+                    out var pos1,
+                    out var rot1,
+                    out var scale1
+                );
+
+                a.SampleClip(
+                    a.nextClip,
+                    a.nextClipTime,
+                    out var pos2,
+                    out var rot2,
+                    out var scale2
+                );
+
+                // Blend poses
+                foreach (var joint in a.armature.joints.Values)
+                {
+                    string name = joint.Name;
+
+                    joint.Position = Vector3.Lerp(
+                        pos1[name], pos2[name], blendFactor
+                    );
+
+                    joint.Rotation = Quaternion.Slerp(
+                        rot1[name], rot2[name], blendFactor
+                    );
+
+                    joint.Scale = Vector3.Lerp(
+                        scale1[name], scale2[name], blendFactor
+                    );
+                }
+
+                // Finish crossfade
+                if (blendFactor >= 1f)
+                {
+                    a.currentClip = a.nextClip;
+                    a.currentTime = a.nextClipTime;
+
+                    a.nextClip = null;
+                    a.blendTime = 0f;
+                    a.blendDuration = 0f;
                 }
             }
         }
@@ -111,26 +167,43 @@ using OpenTK.Mathematics;
             List<KeyFrame> keyframes = new();
             float step = 1f / 30f;
 
-            for (float t = 0; t < animation.Duration; t += step)
+            int frameCount = (int)Math.Ceiling(animation.Duration / step);
+
+            for (int i = 0; i <= frameCount; i++)
             {
+                float t = Math.Min(i * step, animation.Duration);
+
                 var kf = new KeyFrame(t, armature);
+
                 foreach (var channel in animation.Channels)
                 {
                     var node = channel.TargetNode;
                     string boneName = node.Name;
+
                     var xform = node.GetLocalTransform(animation, t);
 
-                    var pos = new Vector3(xform.Translation.X, xform.Translation.Y, xform.Translation.Z);
-                    var rot = new Quaternion(xform.Rotation.X, xform.Rotation.Y, xform.Rotation.Z, xform.Rotation.W);
-                    var scl = new Vector3(xform.Scale.X, xform.Scale.Y, xform.Scale.Z);
+                    kf.positions[boneName] = new Vector3(
+                        xform.Translation.X,
+                        xform.Translation.Y,
+                        xform.Translation.Z
+                    );
 
-                    kf.positions[boneName] = pos;
-                    kf.rotations[boneName] = rot;
-                    kf.scales[boneName] = scl;
+                    kf.rotations[boneName] = new Quaternion(
+                        xform.Rotation.X,
+                        xform.Rotation.Y,
+                        xform.Rotation.Z,
+                        xform.Rotation.W
+                    );
+
+                    kf.scales[boneName] = new Vector3(
+                        xform.Scale.X,
+                        xform.Scale.Y,
+                        xform.Scale.Z
+                    );
                 }
+
                 keyframes.Add(kf);
             }
-
             animations[animation.Name] = new AnimationClip(animation.Duration, keyframes.ToArray());
         }
 
@@ -143,16 +216,40 @@ using OpenTK.Mathematics;
             rotations = new();
             scales = new();
 
-            KeyFrame prev = clip.keyFrames.First();
-            KeyFrame next = clip.keyFrames.Last();
+            KeyFrame first = clip.keyFrames[0];
+            KeyFrame last = clip.keyFrames[^1];
 
-            foreach (var kf in clip.keyFrames)
+            if (time <= first.timeStamp)
             {
-                if (kf.timeStamp <= time) prev = kf;
-                if (kf.timeStamp > time) { next = kf; break; }
+                positions = first.positions;
+                rotations = first.rotations;
+                scales = first.scales;
+                return;
             }
 
-            float t = (float)((time - prev.timeStamp) / (next.timeStamp - prev.timeStamp));
+            if (time >= last.timeStamp)
+            {
+                positions = last.positions;
+                rotations = last.rotations;
+                scales = last.scales;
+                return;
+            }
+
+            KeyFrame prev = first;
+            KeyFrame next = last;
+
+            for (int i = 1; i < clip.keyFrames.Length; i++)
+            {
+                if (clip.keyFrames[i].timeStamp >= time)
+                {
+                    prev = clip.keyFrames[i - 1];
+                    next = clip.keyFrames[i];
+                    break;
+                }
+            }
+
+            float t = (time - prev.timeStamp) /
+                    (next.timeStamp - prev.timeStamp);
             if (float.IsNaN(t)) t = 0f;
 
             foreach (var boneName in prev.positions.Keys)

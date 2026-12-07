@@ -17,6 +17,7 @@ public class Camera
 
     public Vector2 LastMousePos { get; set; }
 
+    public Movement movement = new();
     public Camera(Vector3 position, float speed, float sensitivity, float fieldOfView)
     {
         Position = position;
@@ -40,16 +41,33 @@ public class Camera
             farPlane);
     }
 
-    public void Move(bool forward, bool backward, bool left, bool right, bool up, bool down, float deltaTime)
+    public void Move(
+        bool forward,
+        bool backward,
+        bool left,
+        bool right,
+        bool up,
+        bool down,
+        float deltaTime)
     {
-        float velocity = Speed * deltaTime;
+        Vector3 direction = Vector3.Zero;
 
-        if (forward)  Position += Front * velocity;
-        if (backward) Position -= Front * velocity;
-        if (left)     Position -= Right * velocity;
-        if (right)    Position += Right * velocity;
-        if (up)       Position += Vector3.UnitY * velocity;
-        if (down)     Position -= Vector3.UnitY * velocity;
+        if (forward)  direction += Front;
+        if (backward) direction -= Front;
+        if (left)     direction -= Right;
+        if (right)    direction += Right;
+        if (up)       direction += Vector3.UnitY;
+        if (down)     direction -= Vector3.UnitY;
+
+        bool isMoving = direction.LengthSquared > 0f;
+
+        float speed = movement.UpdateSpeed(isMoving, deltaTime);
+
+        if (isMoving)
+        {
+            direction = Vector3.Normalize(direction);
+            Position += direction * speed * deltaTime;
+        }
     }
 
     public void Look(float deltaX, float deltaY)
@@ -74,5 +92,33 @@ public class Camera
         Front = Vector3.Normalize(Front);
         Right = Vector3.Normalize(Vector3.Cross(Front, Vector3.UnitY));
         Up = Vector3.Normalize(Vector3.Cross(Right, Front));
+    }
+
+    public class Movement
+    {
+        public float currentSpeed = 0f;
+
+        private const float maxSpeed = 10f;
+        private const float maxAcceleration = 24f;
+        private const float deceleration = 8f;
+
+        public float UpdateSpeed(bool isMoving, float deltaTime)
+        {
+            if (isMoving)
+            {
+                float acceleration =
+                    maxAcceleration * (1f - currentSpeed / maxSpeed);
+
+                currentSpeed += acceleration * deltaTime;
+                currentSpeed = Math.Min(currentSpeed, maxSpeed);
+            }
+            else
+            {
+                currentSpeed = Math.Max(
+                    currentSpeed - deceleration * deltaTime, 0f);
+            }
+
+            return currentSpeed;
+        }
     }
 }

@@ -26,7 +26,7 @@ public class Game : GameWindow
     ImGuiWindowFlags windowFlags;
 
     float bias = 0.2f, radius = 0.01f;
-    int samples = 6;
+    int samples = 25;
 
     int mode = 0;
 
@@ -50,7 +50,7 @@ public class Game : GameWindow
         GL.Enable(EnableCap.DepthTest);
         CursorState = CursorState.Grabbed;
 
-        camera = new Camera(new(0f, 0f, 3f), 5f, 0.05f, 45f);
+        camera = new Camera(new(0f, 0f, 3f), 8f, 0.05f, 45f);
         shader = new Shader("default/default.vert", "default/default.frag");
         depthShader = new Shader("shadow/depth.vert", "shadow/depth.frag");
         depthCubemapShader = new Shader("shadow/depthCubemap.vert", "shadow/depthCubemap.frag");
@@ -69,9 +69,9 @@ public class Game : GameWindow
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(6f, 0f, 5f), Name = "Cube3" });
         scene.AddGameObject(new() { Mesh = planeMesh, Position = new(0f, -0.5f, 0f), Scale = new(20f, 1f, 20f), Name = "Ground" });
 
-        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin-rigged-v5.glb");
+        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin.glb");
         Mesh importedMesh = new(import.LogicalMeshes[0]);
-        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 5f), Rotation = new(0f, 3f, 0f), Scale = new(0.02f), Name = "Blender Import"});
+        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 4f), Name = "Blender Import"});
 
         Armature armature = new(import.LogicalSkins[0]);
         scene.GameObjects.Last().armature = armature;
@@ -80,10 +80,10 @@ public class Game : GameWindow
         animator.AddAnimation(import.LogicalAnimations[0]);
         animator.AddAnimation(import.LogicalAnimations[1]);
         animator.AddAnimation(import.LogicalAnimations[2]);
+
         animator.animations["Idle"].loop = true;
         animator.animations["Walk"].loop = true;
         animator.animations["Run"].loop = true;
-        animator.Play(animator.animations["Idle"]);
 
         /*
         Console.WriteLine("Blender Cube\n");
@@ -175,6 +175,7 @@ public class Game : GameWindow
         DisplayFps();
         SceneControls();
         ArmatureTest();
+        CameraStatistics();
         uiManager.Render();
 
         SwapBuffers();
@@ -186,7 +187,6 @@ public class Game : GameWindow
 
         Time.Update(e.Time);
         Animator.Update();
-
         if (KeyboardState.IsKeyDown(Keys.Escape))
         {
             Close();
@@ -235,6 +235,16 @@ public class Game : GameWindow
         base.OnUnload();
     }
 
+    public void CameraStatistics()
+    {
+        ImGui.Begin("CameraStatistics", windowFlags);
+        ImGuiManager.TextCentered($"Camera Statistics");
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
+        ImGui.Text($"Position: {camera.Position:F0}");
+        ImGui.Text($"Speed: {camera.movement.currentSpeed:F2}");
+        ImGui.End();
+    }
+
     private void ArmatureTest()
     {
         ImGui.Begin("ArmatureTest", windowFlags);
@@ -271,11 +281,21 @@ public class Game : GameWindow
                     joint.Position = new(position.X, position.Y, position.Z);
                 }
 
-                var rotation = new System.Numerics.Vector3(
-                    joint.Rotation.X, joint.Rotation.Y, joint.Rotation.Z);
+                var rotation = joint.Rotation.ToEulerAngles();
 
-                if(ImGui.DragFloat3("Rotation", ref rotation, 0.005f)){
-                    joint.Rotation = new(rotation.X, rotation.Y, rotation.Z, 1.0f);
+                var angles = new System.Numerics.Vector3(
+                    MathHelper.RadiansToDegrees(rotation.X),
+                    MathHelper.RadiansToDegrees(rotation.Y),
+                    MathHelper.RadiansToDegrees(rotation.Z)
+                );
+
+                if (ImGui.DragFloat3("Rotation", ref angles, 0.5f))
+                {
+                    joint.Rotation = Quaternion.FromEulerAngles(
+                        MathHelper.DegreesToRadians(angles.X),
+                        MathHelper.DegreesToRadians(angles.Y),
+                        MathHelper.DegreesToRadians(angles.Z)
+                    );
                 }
 
                 var scale = new System.Numerics.Vector3(
@@ -338,6 +358,14 @@ public class Game : GameWindow
 
                 if(ImGui.DragFloat3("Rotation", ref rotation, 0.05f)){
                     gameObject.Rotation = new(rotation.X, rotation.Y, rotation.Z);
+                }
+
+                var scale = new System.Numerics.Vector3(
+                    gameObject.Scale.X, gameObject.Scale.Y, gameObject.Scale.Z
+                );
+
+                if(ImGui.DragFloat3("Scale", ref scale, 0.05f)){
+                    gameObject.Scale = new(scale.X, scale.Y, scale.Z);
                 }
                 ImGui.PopID();
             }
