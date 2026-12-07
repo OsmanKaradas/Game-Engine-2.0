@@ -221,10 +221,18 @@ float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
 {
     if(!pointLights[index].castShadow || !pointLights[index].isActive) return 0.0f;
 
-    vec3 fragToLight = FragPos - lightPos;
+    // Sampling-only fix: move the receiver position off the surface along the
+    // normal by about one shadow-map texel (scaled by distance), so the single
+    // cubemap texel we read cannot belong to a neighbouring triangle.
+    float cubeFaceTexels = float(textureSize(pointShadowTexture, 0).x);
+    float rawDepth = length(FragPos - lightPos);
+    float texelWorldSize = rawDepth * (2.0 / cubeFaceTexels);
+    vec3 receiverPos = FragPos + normal * (texelWorldSize * 1.5);
+
+    vec3 fragToLight = receiverPos - lightPos;
     float currentDepth = length(fragToLight);
 
-    if (currentDepth >= farPlane)
+    if (rawDepth >= farPlane)
         return 0.0;
 
     vec3 sampleDir = normalize(fragToLight);
