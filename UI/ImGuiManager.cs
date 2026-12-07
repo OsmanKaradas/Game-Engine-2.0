@@ -140,4 +140,23 @@ public sealed class ImGuiManager : IDisposable
         colors[(int)ImGuiCol.ButtonHovered] = new Vector4(0.25f, 0.45f, 0.70f, 1f);
         colors[(int)ImGuiCol.ButtonActive] = new Vector4(0.15f, 0.30f, 0.50f, 1f);
     }
+
+    public static void TextCentered(string text)
+    {
+        var padding = ImGui.GetStyle().WindowPadding.X;
+        float contentWidth = ImGui.GetWindowWidth() - 2f * padding;
+        float textWidth = ImGui.CalcTextSize(text).X;
+
+        ImGui.SetCursorPosX(
+            padding + Math.Max(0f, (contentWidth - textWidth) * 0.5f));
+
+        ImGui.TextUnformatted(text);
+    }
+
+    public static bool ButtonCentered(string label, float width = 120f)
+    {
+        float windowWidth = ImGui.GetWindowWidth();
+        ImGui.SetCursorPosX((windowWidth - width) * 0.5f);
+        return ImGui.Button(label, new System.Numerics.Vector2(width, 0f));
+    }
 }

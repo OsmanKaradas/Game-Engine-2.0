@@ -18,10 +18,19 @@ public class Game : GameWindow
     Scene scene = new Scene();
     Renderer renderer = new Renderer();
     ImGuiManager uiManager = new();
+    ImGuiWindowFlags flags =
+        ImGuiWindowFlags.NoResize
+        | ImGuiWindowFlags.NoCollapse
+        | ImGuiWindowFlags.NoMove
+        | ImGuiWindowFlags.NoTitleBar;
+    ImGuiWindowFlags windowFlags;
 
     float bias = 0.2f, radius = 0.01f;
     int samples = 6;
 
+    int mode = 0;
+
+    Animator animator;
     public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
             ClientSize = new Vector2i(width, height),
@@ -60,12 +69,21 @@ public class Game : GameWindow
         scene.AddGameObject(new() { Mesh = cubeMesh, Position = new(6f, 0f, 5f), Name = "Cube3" });
         scene.AddGameObject(new() { Mesh = planeMesh, Position = new(0f, -0.5f, 0f), Scale = new(20f, 1f, 20f), Name = "Ground" });
 
-        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mixamoAnim.glb");
+        var import = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin-rigged-v5.glb");
         Mesh importedMesh = new(import.LogicalMeshes[0]);
-        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 5f), Name = "Blender Import"});
+        scene.AddGameObject(new() { Mesh = importedMesh, Position = new(2f, -0.5f, 5f), Rotation = new(0f, 3f, 0f), Scale = new(0.02f), Name = "Blender Import"});
 
         Armature armature = new(import.LogicalSkins[0]);
         scene.GameObjects.Last().armature = armature;
+
+        animator = new(armature);
+        animator.AddAnimation(import.LogicalAnimations[0]);
+        animator.AddAnimation(import.LogicalAnimations[1]);
+        animator.AddAnimation(import.LogicalAnimations[2]);
+        animator.animations["Idle"].loop = true;
+        animator.animations["Walk"].loop = true;
+        animator.animations["Run"].loop = true;
+        animator.Play(animator.animations["Idle"]);
 
         /*
         Console.WriteLine("Blender Cube\n");
@@ -149,6 +167,10 @@ public class Game : GameWindow
         renderer.Render(scene, shader, depthShader, depthCubemapShader, camera);
 
         uiManager.BeginFrame();
+
+        if(mode == 0)  windowFlags = flags | ImGuiWindowFlags.NoInputs;
+        if(mode == 1)  windowFlags = flags;
+
         DrawLightingWindow();
         DisplayFps();
         SceneControls();
@@ -163,6 +185,7 @@ public class Game : GameWindow
         base.OnUpdateFrame(e);
 
         Time.Update(e.Time);
+        Animator.Update();
 
         if (KeyboardState.IsKeyDown(Keys.Escape))
         {
@@ -183,8 +206,8 @@ public class Game : GameWindow
             camera.Look(MouseState.Delta.X, MouseState.Delta.Y);
         }
 
-        if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal; }
-        if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed; }
+        if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal;  mode = 1; }
+        if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed;  mode = 0; }
 
         scene.GameObjects[0].Rotation = scene.GameObjects[0].Rotation + new Vector3(0.5f * Time.deltaTime, 0f, 0f);
     }
@@ -211,17 +234,28 @@ public class Game : GameWindow
 
         base.OnUnload();
     }
+
     private void ArmatureTest()
     {
-        ImGui.Begin("ArmatureTest", ImGuiWindowFlags.NoCollapse);
+        ImGui.Begin("ArmatureTest", windowFlags);
 
         GameObject gameObject = scene.GameObjects.Last();
 
-        string text = gameObject.Name;
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X) * 0.5f);
-        ImGui.TextUnformatted(text);
+        ImGuiManager.TextCentered(gameObject.Name);
 
-        if(ImGui.Button("Reset Pose")) gameObject.armature.SetBindPose();
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
+
+        if(ImGuiManager.ButtonCentered("Idle"))animator.Play(animator.animations["Idle"]);
+        if(ImGuiManager.ButtonCentered("Walk")) animator.Play(animator.animations["Walk"]);
+        if(ImGuiManager.ButtonCentered("Run")) animator.Play(animator.animations["Run"]);
+
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
+
+        if(ImGuiManager.ButtonCentered("Reset Pose")) {
+            animator.Stop();
+            gameObject.armature.SetBindPose();
+        }
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
 
         int i = 0;
         foreach(var joint in gameObject.armature.joints.Values)
@@ -257,9 +291,10 @@ public class Game : GameWindow
 
         ImGui.End();
     }
+
     public void DisplayFps()
     {
-        ImGui.Begin("FPS", ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
+        ImGui.Begin("FPS", windowFlags);
         ImGui.PushFont(uiManager.Fonts[0]);
         ImGui.Text($"FPS: {Time.fps:F0}");
         ImGui.Text($"Frame time: {1000f / Math.Max(Time.fps, 1f):F2} ms");
@@ -269,10 +304,12 @@ public class Game : GameWindow
 
     public void SceneControls()
     {
-        ImGui.Begin("Scene Controls", ImGuiWindowFlags.NoCollapse);
+        ImGui.Begin("Scene Controls", windowFlags);
 
         ImGui.PushID("GameObjects");
-        ImGui.Text("GameObjects");
+        ImGuiManager.TextCentered("Game Objects");
+
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
         for(int i = 0; i < scene.GameObjects.Count; i++)
         {
             var gameObject = scene.GameObjects[i];
@@ -312,7 +349,10 @@ public class Game : GameWindow
 
     private void DrawLightingWindow()
     {
-        ImGui.Begin("Lighting", ImGuiWindowFlags.NoCollapse);
+        ImGui.Begin("Lighting", windowFlags);
+
+        ImGuiManager.TextCentered("Lighting");
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 15f);
 
         float Bias = bias;
         if (ImGui.DragFloat("Bias", ref Bias, 0.0005f, 0f, 0.3f))
@@ -371,11 +411,10 @@ public class Game : GameWindow
         ImGui.Separator();
 
         ImGui.PushID("PointLights");
-        ImGui.Text("Point Lights");
+        ImGuiManager.TextCentered("Point Lights");
         for (int i = 0; i < scene.PointLights.Count; i++)
         {
             var light = scene.PointLights[i];
-
 
             if (ImGui.CollapsingHeader($"Point Light {i + 1}"))
             {
@@ -416,7 +455,7 @@ public class Game : GameWindow
         ImGui.Separator();
 
         ImGui.PushID("SpotLights");
-        ImGui.Text("Spot Lights");
+        ImGuiManager.TextCentered("Spot Lights");
         for (int i = 0; i < scene.SpotLights.Count; i++)
         {
             var light = scene.SpotLights[i];
@@ -454,9 +493,7 @@ public class Game : GameWindow
                 }
 
                 var color = new System.Numerics.Vector3(
-                    light.Diffuse.X,
-                    light.Diffuse.Y,
-                    light.Diffuse.Z);
+                    light.Diffuse.X, light.Diffuse.Y, light.Diffuse.Z);
 
                 if (ImGui.ColorEdit3("Color", ref color))
                 {
