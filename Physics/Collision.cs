@@ -21,8 +21,12 @@ public static class Collision
             return false;
         }
 
+        // Approximate contact point: midway between the deepest point of each box along the normal.
+        Vector3 contact =
+            (boxA.SupportPoint(normal) + boxB.SupportPoint(-normal)) * 0.5f;
+
         CorrectPosition(a, b, normal, penetration);
-        ApplyImpulse(a, b, normal);
+        ApplyImpulse(a, b, normal, contact);
 
         return true;
     }
@@ -55,18 +59,20 @@ public static class Collision
     private static void ApplyImpulse(
         Rigidbody a,
         Rigidbody b,
-        Vector3 normal)
+        Vector3 normal,
+        Vector3 contact)
     {
-        float invMassA = GetInverseMass(a);
-        float invMassB = GetInverseMass(b);
-
-        float totalInverseMass = invMassA + invMassB;
+        float totalInverseMass = GetInverseMass(a) + GetInverseMass(b);
 
         if (totalInverseMass <= 0f)
             return;
 
-        // Relative velocity
-        Vector3 relativeVelocity = b.Velocity - a.Velocity;
+        // Lever arms from each centre of mass to the contact point
+        Vector3 rA = contact - a.Position;
+        Vector3 rB = contact - b.Position;
+
+        // Relative velocity at the contact point
+        Vector3 relativeVelocity = VelocityAt(b, rB) - VelocityAt(a, rA);
 
         // Normal velocity
         float velocityAlongNormal =
@@ -83,34 +89,38 @@ public static class Collision
         );
 
         // Normal impulse magnitude
+        float normalMass = EffectiveMass(a, b, rA, rB, normal);
+
         float j = -(1f + restitution)
                   * velocityAlongNormal
-                  / totalInverseMass;
+                  / normalMass;
 
         Vector3 normalImpulse = normal * j;
 
-        a.Velocity -= normalImpulse * invMassA;
-        b.Velocity += normalImpulse * invMassB;
+        AddImpulse(a, -normalImpulse, rA);
+        AddImpulse(b, normalImpulse, rB);
 
         // --------------------------------
         // FRICTION
         // --------------------------------
 
-        // Recalculate relative velocity
-        relativeVelocity = b.Velocity - a.Velocity;
+        // Recalculate relative velocity at the contact point
+        relativeVelocity = VelocityAt(b, rB) - VelocityAt(a, rA);
 
         // Remove the normal component to get tangent velocity
-        Vector3 tangent = relativeVelocity
+        Vector3 tangentVelocity = relativeVelocity
             - Vector3.Dot(relativeVelocity, normal) * normal;
 
-        if (tangent.LengthSquared < Epsilon)
+        if (tangentVelocity.LengthSquared < Epsilon)
             return;
 
-        tangent.Normalize();
+        Vector3 tangent = tangentVelocity.Normalized();
 
         // Calculate friction impulse
+        float tangentMass = EffectiveMass(a, b, rA, rB, tangent);
+
         float jt = -Vector3.Dot(relativeVelocity, tangent)
-                   / totalInverseMass;
+                   / tangentMass;
 
         // Combined friction coefficients
         float staticFriction = MathF.Sqrt(
@@ -141,8 +151,41 @@ public static class Collision
             frictionImpulse = tangent * dynamicImpulse;
         }
 
-        a.Velocity -= frictionImpulse * invMassA;
-        b.Velocity += frictionImpulse * invMassB;
+        AddImpulse(a, -frictionImpulse, rA);
+        AddImpulse(b, frictionImpulse, rB);
+    }
+
+    // Velocity of a point at offset r from the centre of mass.
+    private static Vector3 VelocityAt(Rigidbody body, Vector3 r)
+    {
+        return body.Velocity + Vector3.Cross(body.AngularVelocity, r);
+    }
+
+    // Inverse mass along dir at a contact, including how the contact's rotation resists the impulse.
+    private static float EffectiveMass(
+        Rigidbody a,
+        Rigidbody b,
+        Vector3 rA,
+        Vector3 rB,
+        Vector3 dir)
+    {
+        float angularA = Vector3.Dot(dir, Vector3.Cross(
+            a.ApplyInverseInertia(Vector3.Cross(rA, dir)), rA));
+
+        float angularB = Vector3.Dot(dir, Vector3.Cross(
+            b.ApplyInverseInertia(Vector3.Cross(rB, dir)), rB));
+
+        return GetInverseMass(a) + GetInverseMass(b) + angularA + angularB;
+    }
+
+    // Applies an impulse at offset r from the centre of mass, changing both linear and angular velocity.
+    private static void AddImpulse(Rigidbody body, Vector3 impulse, Vector3 r)
+    {
+        if (body.IsStatic)
+            return;
+
+        body.Velocity += impulse * GetInverseMass(body);
+        body.AngularVelocity += body.ApplyInverseInertia(Vector3.Cross(r, impulse));
     }
 
     private static float GetInverseMass(Rigidbody body)
@@ -219,6 +262,23 @@ public struct OBB
             axisY,
             axisZ
         );
+    }
+
+    // The corner of the box farthest along a world-space direction.
+    public Vector3 SupportPoint(Vector3 direction)
+    {
+        Vector3 point = Center;
+
+        point += Axes[0] * (HalfExtents.X * SignOf(Vector3.Dot(Axes[0], direction)));
+        point += Axes[1] * (HalfExtents.Y * SignOf(Vector3.Dot(Axes[1], direction)));
+        point += Axes[2] * (HalfExtents.Z * SignOf(Vector3.Dot(Axes[2], direction)));
+
+        return point;
+    }
+
+    private static float SignOf(float value)
+    {
+        return value >= 0f ? 1f : -1f;
     }
 }
 
@@ -339,4 +399,3 @@ public static class SAT
                 MathF.Abs(Vector3.Dot(box.Axes[2], axis));
     }
 }
-

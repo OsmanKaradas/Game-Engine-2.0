@@ -18,12 +18,19 @@ public class PhysicsWorld
             throw new InvalidOperationException(
                 "GameObject has no Rigidbody.");
 
-        if (!objects.Contains(obj)) {
-            obj.Rigidbody.Position = obj.Position;
+        if (objects.Contains(obj))
+            return;
 
-            objects.Add(obj);
-        }
+        Rigidbody body = obj.Rigidbody;
+        OBB box = OBB.FromGameObject(obj);
 
+        // The centre of mass is the mesh bounds centre, not the model origin.
+        body.Position = box.Center;
+        body.Orientation = obj.Orientation;
+        body.SyncedOrientation = obj.Orientation;
+        body.SetBoxInertia(box.HalfExtents);
+
+        objects.Add(obj);
     }
 
     public void RemoveBody(GameObject obj)
@@ -51,10 +58,12 @@ public class PhysicsWorld
 
             Rigidbody body = obj.Rigidbody!;
 
+            PullExternalOrientation(obj, body);
+
             body.Update(deltaTime);
 
             if (!body.IsStatic)
-                obj.Position = body.Position;
+                WriteBack(obj, body);
         }
 
         // 2. Collision detection and resolution.
@@ -87,14 +96,33 @@ public class PhysicsWorld
                     Collision.ResolveCollision(
                         a, b, boxA, boxB);
 
-                    // Synchronize corrected positions.
+                    // Synchronize corrected poses.
                     if (!a.IsStatic)
-                        objA.Position = a.Position;
+                        WriteBack(objA, a);
 
                     if (!b.IsStatic)
-                        objB.Position = b.Position;
+                        WriteBack(objB, b);
                 }
             }
+        }
+    }
+
+    // Copies the body's simulated pose back to its GameObject.
+    private static void WriteBack(GameObject obj, Rigidbody body)
+    {
+        obj.Orientation = body.Orientation;
+        body.SyncedOrientation = body.Orientation;
+
+        obj.Position = body.Position - obj.GetCenterOffset();
+    }
+
+    // Picks up rotation changed on the GameObject from outside the physics, such as the editor or game code.
+    private static void PullExternalOrientation(GameObject obj, Rigidbody body)
+    {
+        if (!obj.Orientation.Equals(body.SyncedOrientation))
+        {
+            body.Orientation = obj.Orientation;
+            body.SyncedOrientation = obj.Orientation;
         }
     }
 }
