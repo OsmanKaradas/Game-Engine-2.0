@@ -72,7 +72,7 @@ public class Game : GameWindow
 
         //  -------------------------------------------------- IMPORT ------------------------------------------------------
 
-        var import_m4a4 = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/porsche.glb");
+        var import_porsche = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/porsche.glb");
         var import_mannequin = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin.glb");
 
         //  -------------------------------------------------- MESHES ------------------------------------------------------
@@ -86,7 +86,7 @@ public class Game : GameWindow
         meshes = [
             cubeMesh,
             planeMesh,
-            new(import_m4a4.LogicalMeshes[0]),
+            new(import_porsche.LogicalMeshes[0]),
             new(import_mannequin.LogicalMeshes[0]),
         ];
 
@@ -115,7 +115,7 @@ public class Game : GameWindow
             Mesh = meshes[2],
             Position = new(-5f, 0.5f, 4f),
             //Scale = new(0.02f),
-            Name = "M4A4",
+            Name = "Porsche",
             Rigidbody = new()
         });
 

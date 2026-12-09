@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GameEngine2")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b5b423abac75c49fd516abdc2c7aa12c9e109a79")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+60a9eaa48594c63192786e0189e72a93d0676fc6")]
 [assembly: System.Reflection.AssemblyProductAttribute("GameEngine2")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GameEngine2")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

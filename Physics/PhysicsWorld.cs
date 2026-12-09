@@ -20,7 +20,6 @@ public class PhysicsWorld
 
         if (!objects.Contains(obj)) {
             obj.Rigidbody.Position = obj.Position;
-
             objects.Add(obj);
         }
 
