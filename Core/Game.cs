@@ -48,7 +48,7 @@ public class Game : GameWindow
         })
     {
         this.CenterWindow(new Vector2i(width, height));
-        //this.WindowState = WindowState.Fullscreen;
+        this.WindowState = WindowState.Fullscreen;
         this.width = FramebufferSize.X;
         this.height = FramebufferSize.Y;
     }
@@ -72,8 +72,8 @@ public class Game : GameWindow
 
         //  -------------------------------------------------- IMPORT ------------------------------------------------------
 
-        var import_m4a4 = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/m4a4.glb");
-        var import_mannequin = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin-rigged-v5.glb");
+        var import_m4a4 = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/porsche.glb");
+        var import_mannequin = SharpGLTF.Schema2.ModelRoot.Load("Assets/Models/mannequin.glb");
 
         //  -------------------------------------------------- MESHES ------------------------------------------------------
 
@@ -112,7 +112,7 @@ public class Game : GameWindow
         });
 
         scene.AddGameObject(new() {
-            Mesh = meshes[0],
+            Mesh = meshes[2],
             Position = new(-5f, 0.5f, 4f),
             //Scale = new(0.02f),
             Name = "M4A4",
@@ -120,10 +120,10 @@ public class Game : GameWindow
         });
 
         scene.AddGameObject(new() {
-            Mesh = meshes[1],
+            Mesh = meshes[3],
             Position = new(2f, 0f, 4f),
-            Rotation = new(0f, 3f, 0f),
-            Scale = new(0.02f),
+            //Rotation = new(0f, 3f, 0f),
+            //Scale = new(0.02f),
             Name = "Blender Import"
         });
 
