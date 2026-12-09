@@ -60,9 +60,9 @@ public class Renderer
         // Draw objects.
         foreach (var obj in scene.GameObjects)
         {
-            if(!obj.IsActive) continue;
+            if(!obj.IsActive || obj.Mesh == null) continue;
 
-            if(obj.armature != null) obj.armature.UploadTransforms(shader);
+            if(obj.Armature != null) obj.Armature.UploadTransforms(shader);
 
             shader.SetBool("material.useTexture", false);
             shader.SetFloat("material.shininess", 32f);

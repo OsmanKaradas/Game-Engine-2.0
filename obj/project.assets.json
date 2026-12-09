@@ -42,6 +42,57 @@
           }
         }
       },
+      "JoltPhysicsSharp/2.17.5": {
+        "type": "package",
+        "compile": {
+          "lib/net9.0/JoltPhysicsSharp.dll": {}
+        },
+        "runtime": {
+          "lib/net9.0/JoltPhysicsSharp.dll": {}
+        },
+        "runtimeTargets": {
+          "runtimes/android-arm/native/libjoltc.so": {
+            "assetType": "native",
+            "rid": "android-arm"
+          },
+          "runtimes/android-arm64/native/libjoltc.so": {
+            "assetType": "native",
+            "rid": "android-arm64"
+          },
+          "runtimes/android-x64/native/libjoltc.so": {
+            "assetType": "native",
+            "rid": "android-x64"
+          },
+          "runtimes/linux-arm64/native/libjoltc.so": {
+            "assetType": "native",
+            "rid": "linux-arm64"
+          },
+          "runtimes/linux-x64/native/libjoltc.so": {
+            "assetType": "native",
+            "rid": "linux-x64"
+          },
+          "runtimes/osx/native/libjoltc.dylib": {
+            "assetType": "native",
+            "rid": "osx"
+          },
+          "runtimes/win-arm64/native/joltc.dll": {
+            "assetType": "native",
+            "rid": "win-arm64"
+          },
+          "runtimes/win-arm64/native/joltc_double.dll": {
+            "assetType": "native",
+            "rid": "win-arm64"
+          },
+          "runtimes/win-x64/native/joltc.dll": {
+            "assetType": "native",
+            "rid": "win-x64"
+          },
+          "runtimes/win-x64/native/joltc_double.dll": {
+            "assetType": "native",
+            "rid": "win-x64"
+          }
+        }
+      },
       "OpenTK/4.9.4": {
         "type": "package",
         "dependencies": {
@@ -309,6 +360,30 @@
         "runtimes/win-arm64/native/cimgui.dll",
         "runtimes/win-x64/native/cimgui.dll",
         "runtimes/win-x86/native/cimgui.dll"
+      ]
+    },
+    "JoltPhysicsSharp/2.17.5": {
+      "sha512": "yxs1IJ6H+pIhg9F7kKJXwZ53+QcqEKqJ+eAivecBFRI5Tp9yA1/nt0caKsiHYHkXHuZ9GyUmgYis2QRdNRUn1g==",
+      "type": "package",
+      "path": "joltphysicssharp/2.17.5",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "README.md",
+        "joltphysicssharp.2.17.5.nupkg.sha512",
+        "joltphysicssharp.nuspec",
+        "lib/net8.0/JoltPhysicsSharp.dll",
+        "lib/net9.0/JoltPhysicsSharp.dll",
+        "runtimes/android-arm/native/libjoltc.so",
+        "runtimes/android-arm64/native/libjoltc.so",
+        "runtimes/android-x64/native/libjoltc.so",
+        "runtimes/linux-arm64/native/libjoltc.so",
+        "runtimes/linux-x64/native/libjoltc.so",
+        "runtimes/osx/native/libjoltc.dylib",
+        "runtimes/win-arm64/native/joltc.dll",
+        "runtimes/win-arm64/native/joltc_double.dll",
+        "runtimes/win-x64/native/joltc.dll",
+        "runtimes/win-x64/native/joltc_double.dll"
       ]
     },
     "OpenTK/4.9.4": {
@@ -637,6 +712,7 @@
   "projectFileDependencyGroups": {
     "net9.0": [
       "ImGui.NET >= 1.91.6.1",
+      "JoltPhysicsSharp >= 2.17.5",
       "OpenTK >= 4.9.4",
       "SharpGLTF.Core >= 1.0.7",
       "StbImageSharp >= 2.30.16"
@@ -690,6 +766,10 @@
           "ImGui.NET": {
             "target": "Package",
             "version": "[1.91.6.1, )"
+          },
+          "JoltPhysicsSharp": {
+            "target": "Package",
+            "version": "[2.17.5, )"
           },
           "OpenTK": {
             "target": "Package",

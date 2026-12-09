@@ -37,3 +37,14 @@
 /Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/win-x86/native/cimgui.dll
 /Users/osmankaradas/GameEngine2/obj/Debug/net9.0/GameEngine2.sourcelink.json
 /Users/osmankaradas/GameEngine2/bin/Debug/net9.0/SharpGLTF.Core.dll
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/JoltPhysicsSharp.dll
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/android-arm/native/libjoltc.so
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/android-arm64/native/libjoltc.so
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/android-x64/native/libjoltc.so
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/linux-arm64/native/libjoltc.so
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/linux-x64/native/libjoltc.so
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/osx/native/libjoltc.dylib
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/win-arm64/native/joltc.dll
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/win-arm64/native/joltc_double.dll
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/win-x64/native/joltc.dll
+/Users/osmankaradas/GameEngine2/bin/Debug/net9.0/runtimes/win-x64/native/joltc_double.dll

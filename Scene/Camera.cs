@@ -11,19 +11,20 @@ public class Camera
     public float Yaw { get; private set; } = -90f;
     public float Pitch { get; private set; } = 0f;
 
-    public Vector3 Front { get; private set; } = -Vector3.UnitZ;
+    public Vector3 Front { get; private set; } = Vector3.UnitZ;
     public Vector3 Up { get; private set; } = Vector3.UnitY;
     public Vector3 Right { get; private set; } = Vector3.UnitX;
 
     public Vector2 LastMousePos { get; set; }
 
-    public Movement movement = new();
+    public Movement movement { get; }= new();
     public Camera(Vector3 position, float speed, float sensitivity, float fieldOfView)
     {
         Position = position;
         Speed = speed;
         Sensitivity = sensitivity;
         FieldOfView = fieldOfView;
+        UpdateCameraVectors();
     }
 
     public Matrix4 GetViewMatrix()
@@ -34,6 +35,7 @@ public class Camera
 
     public Matrix4 GetProjectionMatrix(float aspectRatio, float nearPlane = 0.1f, float farPlane = 100f)
     {
+        aspectRatio = MathF.Max(aspectRatio, 0.0001f);
         return Matrix4.CreatePerspectiveFieldOfView(
             MathHelper.DegreesToRadians(FieldOfView),
             aspectRatio,
@@ -50,6 +52,8 @@ public class Camera
         bool down,
         float deltaTime)
     {
+        deltaTime = MathF.Min(deltaTime, 0.1f);
+
         Vector3 direction = Vector3.Zero;
 
         if (forward)  direction += Front;
@@ -72,7 +76,7 @@ public class Camera
 
     public void Look(float deltaX, float deltaY)
     {
-        Yaw += deltaX * Sensitivity;
+        Yaw = (Yaw + deltaX * Sensitivity) % 360f;
         Pitch -= deltaY * Sensitivity;
         Pitch = MathHelper.Clamp(Pitch, -89f, 89f);
 
@@ -96,7 +100,7 @@ public class Camera
 
     public class Movement
     {
-        public float currentSpeed = 0f;
+        public float currentSpeed { get; private set; } = 0f;
 
         private const float maxSpeed = 12f;
         private const float maxAcceleration = 24f;

@@ -217,9 +217,43 @@ float CalculateDirShadow(vec3 normal, vec3 lightDir)
     return shadow / float(SAMPLE_COUNT);
 }
 
-float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
+// Match the center of the nearest cubemap texel selected by texture().
+vec3 PointShadowTexelDirection(vec3 direction, float mapSize)
 {
-    if(!pointLights[index].castShadow || !pointLights[index].isActive) return 0.0f;
+    vec3 a = abs(direction);
+    vec2 coord;
+    int face;
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        face = direction.x >= 0.0 ? 0 : 1;
+        coord = vec2(face == 0 ? -direction.z : direction.z, -direction.y) / a.x;
+    }
+    else if (a.y >= a.z)
+    {
+        face = direction.y >= 0.0 ? 2 : 3;
+        coord = vec2(direction.x, face == 2 ? direction.z : -direction.z) / a.y;
+    }
+    else
+    {
+        face = direction.z >= 0.0 ? 4 : 5;
+        coord = vec2(face == 4 ? direction.x : -direction.x, -direction.y) / a.z;
+    }
+
+    vec2 texel = clamp(floor((coord * 0.5 + 0.5) * mapSize),
+                       vec2(0.0), vec2(mapSize - 1.0));
+    coord = 2.0 * (texel + 0.5) / mapSize - 1.0;
+
+    if (face == 0) return normalize(vec3(1.0, -coord.y, -coord.x));
+    if (face == 1) return normalize(vec3(-1.0, -coord.y, coord.x));
+    if (face == 2) return normalize(vec3(coord.x, 1.0, coord.y));
+    if (face == 3) return normalize(vec3(coord.x, -1.0, -coord.y));
+    if (face == 4) return normalize(vec3(coord.x, -coord.y, 1.0));
+    return normalize(vec3(-coord.x, -coord.y, -1.0));
+}
+
+float CalculatePointShadow(int lightIndex, int shadowIndex, vec3 lightPos, vec3 normal, vec3 planeNormal)
+{
+    if(!pointLights[lightIndex].castShadow || !pointLights[lightIndex].isActive) return 0.0f;
 
     vec3 fragToLight = FragPos - lightPos;
     float currentDepth = length(fragToLight);
@@ -232,12 +266,17 @@ float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
     vec3 lightVec = lightPos - FragPos;
     vec3 lightDirection = normalize(lightVec);
 
-    float bias = max(Bias * (1.0 - dot(normal, lightDirection)), Bias / 100);
+    float cosTheta = clamp(dot(normal, lightDirection), 0.0, 1.0);
+    float bias = max(Bias * (1.0 - cosTheta), Bias / 100.0);
+
+    float mapSize = float(textureSize(pointShadowTexture, 0).x);
+    float slope = sqrt(max(1.0 - cosTheta * cosTheta, 0.0)) / max(cosTheta, 0.05);
+    float fallbackBias = max(bias, 0.75 * currentDepth * (2.0 / mapSize) * slope);
     float radius = Radius;
-    int samples = Samples;
+
+    int samples = Radius == 0.0 && Samples > 0 ? 1 : Samples;
     float shadow = 0.0;
 
-    // Construct tangent basis
     vec3 up = abs(sampleDir.y) < 0.999
         ? vec3(0.0, 1.0, 0.0)
         : vec3(1.0, 0.0, 0.0);
@@ -245,7 +284,6 @@ float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
     vec3 tangent = normalize(cross(up, sampleDir));
     vec3 bitangent = cross(sampleDir, tangent);
 
-    // Random rotation
     float randomAngle = rand(sampleDir.xy) * 6.2831853;
 
     for (int i = 0; i < samples; i++)
@@ -264,21 +302,37 @@ float CalculatePointShadow(int index, vec3 lightPos, vec3 normal)
 
         float closestDepth = texture(
             pointShadowTexture,
-            vec4(direction, float(index))
+            vec4(direction, float(shadowIndex))
         ).r * farPlane;
 
-        shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
+        // Compare against the local receiver plane at the texel's ray. This
+        // avoids treating a sloped surface as an occluder at its neighbor texel.
+        vec3 texelDirection = PointShadowTexelDirection(direction, mapSize);
+        float denominator = dot(planeNormal, texelDirection);
+        float receiverDepth = currentDepth;
+        float sampleBias = fallbackBias;
+        if (abs(denominator) > 0.05)
+        {
+            float planeDepth = dot(planeNormal, fragToLight) / denominator;
+            if (planeDepth > 0.0 && planeDepth < farPlane)
+            {
+                receiverDepth = planeDepth;
+                sampleBias = bias;
+            }
+        }
+
+        shadow += receiverDepth - sampleBias > closestDepth ? 1.0 : 0.0;
     }
 
     return shadow / float(samples);
 }
 
-float CalculateSpotShadow(int index, vec3 normal, vec3 lightDir)
+float CalculateSpotShadow(int lightIndex, int shadowIndex, vec3 normal, vec3 lightDir)
 {
-    if(!spotLights[index].castShadow || !spotLights[index].isActive) return 0.0f;
+    if(!spotLights[lightIndex].castShadow || !spotLights[lightIndex].isActive) return 0.0f;
 
     vec4 fragPosLightSpace =
-        spotLightSpaceMatrices[index] * vec4(FragPos, 1.0);
+        spotLightSpaceMatrices[shadowIndex] * vec4(FragPos, 1.0);
 
     vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
@@ -311,7 +365,7 @@ float CalculateSpotShadow(int index, vec3 normal, vec3 lightDir)
 
         float closestDepth = texture(
             spotShadowTexture,
-            vec3(projCoords.xy + offset, float(index))
+            vec3(projCoords.xy + offset, float(shadowIndex))
         ).r;
 
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
@@ -362,7 +416,7 @@ vec3 CalculatePointLight(PointLight light, vec3 normal, vec3 viewDir, float shad
     vec3 diffuse  = light.diffuse  * diff * diffuseColor;
     vec3 specular  = light.specular * spec * specularColor;
 
-    return ((1.0 - shadow) * (ambient + diffuse + specular)) * attenuation;
+    return (ambient + (1.0 - shadow) * (diffuse + specular)) * attenuation;
 }
 
 vec3 CalculateSpotLight(SpotLight light, vec3 normal, vec3 viewDir, float shadow)
@@ -395,6 +449,13 @@ vec3 CalculateSpotLight(SpotLight light, vec3 normal, vec3 viewDir, float shadow
 void main()
 {
     vec3 norm = normalize(Normal);
+    // Derivatives must be computed before the per-light branches. Unlike the
+    // smooth lighting normal, this normal lies on the rasterized triangle.
+    vec3 planeCross = cross(dFdx(FragPos), dFdy(FragPos));
+    float planeLengthSquared = dot(planeCross, planeCross);
+    vec3 planeNormal = planeLengthSquared > 1e-20
+        ? planeCross * inversesqrt(planeLengthSquared)
+        : norm;
     vec3 viewDir = normalize(viewPos - FragPos);
 
     vec3 result = CalculateDirectionalLight(norm, viewDir);
@@ -404,9 +465,9 @@ void main()
     {
         float shadow = 0.0;
 
-        if (shadowCount < NR_SHADOWS)
+        if (pointLights[i].isActive && pointLights[i].castShadow && shadowCount < NR_SHADOWS)
         {
-            shadow = CalculatePointShadow(shadowCount, pointLights[i].position, norm);
+            shadow = CalculatePointShadow(i, shadowCount, pointLights[i].position, norm, planeNormal);
             shadowCount++;
         }
 
@@ -417,10 +478,10 @@ void main()
     for(int i = 0; i < spotLightsCount; i++) {
         float shadow = 0.0;
 
-        if (shadowCount < NR_SHADOWS)
+        if (spotLights[i].isActive && spotLights[i].castShadow && shadowCount < NR_SHADOWS)
         {
             vec3 lightDir = normalize(spotLights[i].position - FragPos);
-            shadow = CalculateSpotShadow(shadowCount, norm, lightDir);
+            shadow = CalculateSpotShadow(i, shadowCount, norm, lightDir);
             shadowCount++;
         }
         result += CalculateSpotLight(spotLights[i], norm, viewDir, shadow);

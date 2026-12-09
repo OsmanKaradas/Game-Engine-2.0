@@ -14,6 +14,9 @@ namespace Rendering
         private uint[] indices;
         public Vector3 minBounds;
         public Vector3 maxBounds;
+
+        public Vector3 size;
+
         public Mesh(float[] vertices, uint[] indices)
         {
             this.indices = indices;
@@ -41,7 +44,19 @@ namespace Rendering
                 this.vertices[i] = new Vertex(pos, uv, normal);
 
                 n += stride;
+
+                if(i == 0) {
+                    minBounds = pos;
+                    maxBounds = pos;
+                }
+                else {
+                    minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                    maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                }
+
             }
+
+            size = maxBounds - minBounds;
 
             CreateBuffers(vertices, indices, out vao, out vbo, out ebo);
         }
@@ -84,6 +99,8 @@ namespace Rendering
                 n += stride;
             }
 
+            size = maxBounds - minBounds;
+
             CreateBuffers(tempVertices, indices, out vao, out vbo, out ebo);
         }
 
@@ -117,27 +134,36 @@ namespace Rendering
 
             foreach (var prim in mesh.Primitives)
             {
+                if (prim.DrawPrimitiveType != SharpGLTF.Schema2.PrimitiveType.TRIANGLES)
+                    throw new NotSupportedException($"Mesh '{mesh.Name}' has a non-triangle primitive ({prim.DrawPrimitiveType}).");
+
                 var positionAccessor = prim.GetVertexAccessor("POSITION");
                 var uvAccesor = prim.GetVertexAccessor("TEXCOORD_0");
                 var normalAccesor = prim.GetVertexAccessor("NORMAL");
                 var boneAccesor = prim.GetVertexAccessor("JOINTS_0");
                 var weightsAcessor = prim.GetVertexAccessor("WEIGHTS_0");
 
+                uint baseVertex = (uint)positions.Count;
+
                 // Extract vertices & Set Bounds
                 foreach (var pos in positionAccessor.AsVector3Array())
                 {
-                    positions.Add(new(pos.X, pos.Y, pos.Z));
+                    if(positions.Count == 0) {
+                        minBounds = new Vector3(pos.X, pos.Y, pos.Z);
+                        maxBounds = new Vector3(pos.X, pos.Y, pos.Z);
+                    }
+                    else {
+                        minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                        maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                    }
 
-                    minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
-                    maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                    positions.Add(new(pos.X, pos.Y, pos.Z));
                 }
 
 
                 // Extract indices
                 foreach (var idx in prim.GetIndices())
-                {
-                    indices.Add(idx);
-                }
+                    indices.Add(baseVertex + idx);
 
                 // Extract UVs
                 if (uvAccesor != null)
@@ -189,7 +215,7 @@ namespace Rendering
 
             while(jointIDs.Count < positions.Count) jointIDs.Add(Vector4i.Zero);
 
-            while(weights.Count < positions.Count) weights.Add(Vector4i.Zero);
+            while(weights.Count < positions.Count) weights.Add(Vector4.Zero);
 
             Indices = indices.ToArray();
             Positions = positions.ToArray();

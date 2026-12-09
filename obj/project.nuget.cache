@@ -1,10 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "B1sc7qVNKT8=",
+  "dgSpecHash": "Oybb6fSLVWE=",
   "success": true,
   "projectFilePath": "/Users/osmankaradas/GameEngine2/GameEngine2.csproj",
   "expectedPackageFiles": [
     "/Users/osmankaradas/.nuget/packages/imgui.net/1.91.6.1/imgui.net.1.91.6.1.nupkg.sha512",
+    "/Users/osmankaradas/.nuget/packages/joltphysicssharp/2.17.5/joltphysicssharp.2.17.5.nupkg.sha512",
     "/Users/osmankaradas/.nuget/packages/opentk/4.9.4/opentk.4.9.4.nupkg.sha512",
     "/Users/osmankaradas/.nuget/packages/opentk.audio.openal/4.9.4/opentk.audio.openal.4.9.4.nupkg.sha512",
     "/Users/osmankaradas/.nuget/packages/opentk.compute/4.9.4/opentk.compute.4.9.4.nupkg.sha512",

@@ -64,9 +64,9 @@ public class DirectionalShadowMap
 
         foreach (var obj in scene.GameObjects)
         {
-            if(!obj.IsActive) continue;
+            if(!obj.IsActive || obj.Mesh == null) continue;
 
-            if(obj.armature != null) obj.armature.UploadTransforms(depthShader);
+            if(obj.Armature != null) obj.Armature.UploadTransforms(depthShader);
 
             depthShader.SetMatrix4("model", obj.GetModelMatrix());
             obj.Mesh.Draw();
