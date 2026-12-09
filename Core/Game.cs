@@ -124,7 +124,8 @@ public class Game : GameWindow
             Position = new(2f, 0f, 4f),
             //Rotation = new(0f, 3f, 0f),
             //Scale = new(0.02f),
-            Name = "Blender Import"
+            Name = "Blender Import",
+            Rigidbody = new()
         });
 
         foreach(var obj in scene.GameObjects)
@@ -288,16 +289,16 @@ public class Game : GameWindow
             scene.GameObjects[0].Rotation + new Vector3(0.5f * Time.deltaTime, 0f, 0f);
 
         if(KeyboardState.IsKeyDown(Keys.Up))
-            scene.GameObjects[1].Rigidbody.AddForce(new Vector3(0f, 0f, -5f));
+            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(0f, 0f, -2500f * Time.deltaTime));
 
         if(KeyboardState.IsKeyDown(Keys.Down))
-            scene.GameObjects[1].Rigidbody.AddForce(new Vector3(0f, 0f, 5f));
+            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(0f, 0f, 2500f * Time.deltaTime));
 
         if(KeyboardState.IsKeyDown(Keys.Right))
-            scene.GameObjects[1].Rigidbody.AddForce(new Vector3(5f, 0f, 0f));
+            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(2500f * Time.deltaTime, 0f, 0f));
 
         if(KeyboardState.IsKeyDown(Keys.Left))
-            scene.GameObjects[1].Rigidbody.AddForce(new Vector3(-5f, 0f, 0f));
+            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(-2500f * Time.deltaTime, 0f, 0f));
 
         if (KeyboardState.IsKeyPressed(Keys.D0)) {
             scene.GameObjects.Add(new(){
