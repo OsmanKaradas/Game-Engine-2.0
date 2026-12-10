@@ -10,6 +10,7 @@ public static class Collision
     private const float PositionSlop = 0.001f;
     private const float Epsilon = 0.000001f;
 
+
     public static bool ResolveCollision(
         Rigidbody a,
         Rigidbody b,
@@ -27,16 +28,44 @@ public static class Collision
         Vector3 pointA = GetSupportFaceCenter(boxA, normal);
         Vector3 pointB = GetSupportFaceCenter(boxB, -normal);
 
-        Vector3 contactPoint = (pointA + pointB) * 0.5f;
+        Vector3 contactPoint;
 
+        if (a.IsStatic && !b.IsStatic)
+        {
+            contactPoint = pointB;
+        }
+        else if (b.IsStatic && !a.IsStatic)
+        {
+            contactPoint = pointA;
+        }
+        else
+        {
+            contactPoint = (pointA + pointB) * 0.5f;
+        }
+
+        // Apply collision impulse.
         ApplyImpulse(
-            a, b, normal, contactPoint,
-            boxA.HalfExtents, boxB.HalfExtents);
+            a,
+            b,
+            normal,
+            contactPoint,
+            boxA.Center,
+            boxB.Center,
+            boxA.HalfExtents,
+            boxB.HalfExtents
+        );
 
-        CorrectPosition(a, b, normal, penetration);
+        // Correct positional overlap.
+        CorrectPosition(
+            a,
+            b,
+            normal,
+            penetration
+        );
 
         return true;
     }
+
 
     private static void CorrectPosition(
         Rigidbody a,
@@ -68,6 +97,8 @@ public static class Collision
         Rigidbody b,
         Vector3 normal,
         Vector3 contactPoint,
+        Vector3 centerA,
+        Vector3 centerB,
         Vector3 halfExtentsA,
         Vector3 halfExtentsB)
     {
@@ -78,8 +109,8 @@ public static class Collision
             return;
 
         // Lever arms from centers of mass.
-        Vector3 ra = contactPoint - a.Position;
-        Vector3 rb = contactPoint - b.Position;
+        Vector3 ra = contactPoint - centerA;
+        Vector3 rb = contactPoint - centerB;
 
         // Velocity at contact points.
         Vector3 velocityA =

@@ -23,7 +23,7 @@ public class Rigidbody
     public float Mass { get; set; } = 1f;
     public float Restitution { get; set; } = 0.2f;
     public float LinearDamping { get; set; } = 2f;
-    public float AngularDamping { get; set; } = 0.5f;
+    public float AngularDamping { get; set; } = 3f;
 
     public float StaticFriction { get; set; } = 0.6f;
     public float DynamicFriction { get; set; } = 0.4f;
@@ -167,6 +167,8 @@ public class Rigidbody
 
         force = Vector3.Zero;
         torque = Vector3.Zero;
+
+
     }
 
 

@@ -125,7 +125,7 @@ public class Game : GameWindow
             Mesh = meshes[3],
             Position = new(2f, 0f, 4f),
             Name = "Mannequin",
-            Rigidbody = new() { Mass = 10f, Restitution = 3f }
+            Rigidbody = new() { Mass = 10f, Restitution = 1f }
         });
 
 
@@ -288,27 +288,30 @@ public class Game : GameWindow
         scene.GameObjects[0].Rotation =
             scene.GameObjects[0].Rotation + new Quaternion(0.5f * Time.deltaTime, 0f, 0f);
 
-        float speed = 2500f;
-        if(KeyboardState.IsKeyDown(Keys.Up))
-            selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, -speed * Time.deltaTime));
+        if(selectedObject?.Rigidbody != null)
+        {
+            float force = 25f;
+            if(KeyboardState.IsKeyDown(Keys.Up))
+                selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, -force));
 
-        if(KeyboardState.IsKeyDown(Keys.Down))
-            selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, speed * Time.deltaTime));
+            if(KeyboardState.IsKeyDown(Keys.Down))
+                selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, force));
 
-        if(KeyboardState.IsKeyDown(Keys.Right))
-            selectedObject.Rigidbody?.AddForce(new Vector3(speed * Time.deltaTime, 0f, 0f));
+            if(KeyboardState.IsKeyDown(Keys.Right))
+                selectedObject.Rigidbody?.AddForce(new Vector3(force, 0f, 0f));
 
-        if(KeyboardState.IsKeyDown(Keys.Left))
-            selectedObject.Rigidbody?.AddForce(new Vector3(-speed * Time.deltaTime, 0f, 0f));
+            if(KeyboardState.IsKeyDown(Keys.Left))
+                selectedObject.Rigidbody?.AddForce(new Vector3(-force, 0f, 0f));
 
-        if (KeyboardState.IsKeyPressed(Keys.D0)) {
-            scene.GameObjects.Add(new(){
-                Mesh = meshes[0],
-                Position = new(0f, 5f, 0f),
-                Name = $"Game Object {scene.GameObjects.Count}",
-                Rigidbody = new()
-            });
-            physicsWorld.AddBody(scene.GameObjects.Last());
+            if (KeyboardState.IsKeyPressed(Keys.D0)) {
+                scene.GameObjects.Add(new(){
+                    Mesh = meshes[0],
+                    Position = new(0f, 5f, 0f),
+                    Name = $"Game Object {scene.GameObjects.Count}",
+                    Rigidbody = new()
+                });
+                physicsWorld.AddBody(scene.GameObjects.Last());
+            }
         }
 
         if(mode == 0){

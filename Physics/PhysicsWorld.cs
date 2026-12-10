@@ -62,7 +62,10 @@ public class PhysicsWorld
             body.Update(deltaTime);
 
             if (!body.IsStatic)
+            {
                 obj.Position = body.Position;
+                obj.Rotation = body.Orientation;
+            }
         }
 
         // 2. Collision detection and resolution.
