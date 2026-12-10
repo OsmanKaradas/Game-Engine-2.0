@@ -18,11 +18,20 @@ public class PhysicsWorld
             throw new InvalidOperationException(
                 "GameObject has no Rigidbody.");
 
-        if (!objects.Contains(obj)) {
-            obj.Rigidbody.Position = obj.Position;
-            objects.Add(obj);
-        }
+        if (objects.Contains(obj))
+            return;
 
+        Rigidbody body = obj.Rigidbody;
+
+        // Initialize physics transform.
+        body.Position = obj.Position;
+        body.Orientation = obj.Rotation;
+
+        // Initialize inertia using actual object dimensions.
+        OBB box = OBB.FromGameObject(obj);
+        body.InertiaHalfExtents = box.HalfExtents;
+
+        objects.Add(obj);
     }
 
     public void RemoveBody(GameObject obj)
@@ -88,12 +97,46 @@ public class PhysicsWorld
 
                     // Synchronize corrected positions.
                     if (!a.IsStatic)
+                    {
                         objA.Position = a.Position;
+                        objA.Rotation = a.Orientation;
+                    }
 
                     if (!b.IsStatic)
+                    {
                         objB.Position = b.Position;
+                        objB.Rotation = b.Orientation;
+                    }
                 }
             }
         }
+    }
+
+    public bool Raycast(Ray ray, float maxDistance, out RayHit hit)
+    {
+        hit = default;
+        float best = maxDistance;
+        bool found = false;
+
+        foreach (GameObject obj in objects)
+        {
+            if (!obj.IsActive) continue;
+
+            OBB box = OBB.FromGameObject(obj);
+            if (!RayTests.VsOBB(ray, box, out float t, out Vector3 normal)) continue;
+            if (t > best) continue;
+
+            best = t;
+            found = true;
+            hit = new RayHit
+            {
+                Object = obj,
+                Distance = t,
+                Point = ray.PointAt(t),
+                Normal = normal
+            };
+        }
+
+        return found;
     }
 }

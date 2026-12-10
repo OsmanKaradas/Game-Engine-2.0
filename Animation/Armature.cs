@@ -176,4 +176,15 @@ public class Armature
             }
         }
     }
+
+    // The matrices UploadTransforms sends to the shader, indexed by joint ID.
+    public Matrix4[] ComputeFinalMatrices()
+    {
+        Matrix4[] finalMatrices = new Matrix4[joints.Count];
+
+        foreach (var joint in joints.Values)
+            finalMatrices[joint.ID] = GetFinalMatrix(joint);
+
+        return finalMatrices;
+    }
 }

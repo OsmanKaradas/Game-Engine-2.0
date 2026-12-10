@@ -76,6 +76,9 @@ public class Renderer
             }
 
             shader.SetMatrix4("model", obj.GetModelMatrix());
+
+            //if(obj.Armature != null) obj.Mesh.UpdateSkinnedBounds(obj.Armature.ComputeFinalMatrices());
+
             obj.Mesh.Draw();
         }
     }

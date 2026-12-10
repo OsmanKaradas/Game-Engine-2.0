@@ -12,8 +12,8 @@ namespace Rendering
         private readonly EBO ebo;
         public Vertex[] vertices;
         private uint[] indices;
-        public Vector3 minBounds;
-        public Vector3 maxBounds;
+        public Vector3 minBounds { get; set; } = new(float.MaxValue);
+        public Vector3 maxBounds { get; set; } = new(float.MinValue);
 
         public Vector3 size;
 
@@ -26,34 +26,20 @@ namespace Rendering
                 throw new ArgumentException("Invalid vertex data!");
 
             this.vertices = new Vertex[vertices.Length / stride];
-            Vector3 pos; Vector2 uv; Vector3 normal;
+
             int n = 0;
             for(int i = 0; i < this.vertices.Length; i++)
             {
-                pos.X = vertices[n];
-                pos.Y = vertices[n + 1];
-                pos.Z = vertices[n + 2];
+                Vector3 position = new(vertices[n], vertices[n + 1], vertices[n + 2]);
+                Vector2 uv = new(vertices[n + 3], vertices[n + 4]);
+                Vector3 normal = new(vertices[n + 5], vertices[n + 6], vertices[n + 7]);
 
-                uv.X = vertices[n + 3];
-                uv.Y = vertices[n + 4];
+                this.vertices[i] = new Vertex(position, uv, normal);
 
-                normal.X = vertices[n + 5];
-                normal.Y = vertices[n + 6];
-                normal.Z = vertices[n + 7];
-
-                this.vertices[i] = new Vertex(pos, uv, normal);
+                minBounds = Vector3.ComponentMin(minBounds, position);
+                maxBounds = Vector3.ComponentMax(maxBounds, position);
 
                 n += stride;
-
-                if(i == 0) {
-                    minBounds = pos;
-                    maxBounds = pos;
-                }
-                else {
-                    minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
-                    maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
-                }
-
             }
 
             size = maxBounds - minBounds;
@@ -148,14 +134,8 @@ namespace Rendering
                 // Extract vertices & Set Bounds
                 foreach (var pos in positionAccessor.AsVector3Array())
                 {
-                    if(positions.Count == 0) {
-                        minBounds = new Vector3(pos.X, pos.Y, pos.Z);
-                        maxBounds = new Vector3(pos.X, pos.Y, pos.Z);
-                    }
-                    else {
-                        minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
-                        maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
-                    }
+                    minBounds = Vector3.ComponentMin(minBounds, new Vector3(pos.X, pos.Y, pos.Z));
+                    maxBounds = Vector3.ComponentMax(maxBounds, new Vector3(pos.X, pos.Y, pos.Z));
 
                     positions.Add(new(pos.X, pos.Y, pos.Z));
                 }
@@ -203,19 +183,19 @@ namespace Rendering
                         weights.Add(new Vector4(w.X, w.Y, w.Z, w.W));
                     }
                 }
+
+                while (uvs.Count < positions.Count) uvs.Add(Vector2.Zero);
+
+                // if normals missing or wrong size
+                if (normals.Count != positions.Count)
+                {
+                    normals = CalculateSmoothNormals(positions, indices);
+                }
+
+                while(jointIDs.Count < positions.Count) jointIDs.Add(Vector4i.Zero);
+
+                while(weights.Count < positions.Count) weights.Add(Vector4.Zero);
             }
-
-            while (uvs.Count < positions.Count) uvs.Add(Vector2.Zero);
-
-            // if normals missing or wrong size
-            if (normals.Count != positions.Count)
-            {
-                normals = CalculateSmoothNormals(positions, indices);
-            }
-
-            while(jointIDs.Count < positions.Count) jointIDs.Add(Vector4i.Zero);
-
-            while(weights.Count < positions.Count) weights.Add(Vector4.Zero);
 
             Indices = indices.ToArray();
             Positions = positions.ToArray();
@@ -223,6 +203,8 @@ namespace Rendering
             Normals = normals.ToArray();
             JointIDs = jointIDs.ToArray();
             Weights = weights.ToArray();
+
+            size = maxBounds - minBounds;
         }
 
         private static List<Vector3> CalculateSmoothNormals(List<Vector3> positions, List<uint> indices)
@@ -288,6 +270,51 @@ namespace Rendering
 
             VAO.Unbind();
             VBO.Unbind();
+        }
+
+        public void UpdateSkinnedBounds(Matrix4[] jointMatrices)
+        {
+            Vector3 min = new(float.MaxValue);
+            Vector3 max = new(float.MinValue);
+
+            foreach (Vertex v in vertices)
+            {
+                Vector3 p = SkinPosition(v, jointMatrices);
+                min = Vector3.ComponentMin(min, p);
+                max = Vector3.ComponentMax(max, p);
+            }
+
+            minBounds = min;
+            maxBounds = max;
+            size = max - min;
+        }
+
+        private static Vector3 SkinPosition(Vertex v, Matrix4[] joints)
+        {
+            Vector4 p = new(v.Position, 1f);
+            Vector4 skinned = Vector4.Zero;
+            float validWeight = 0f;
+
+            AddJoint(ref skinned, ref validWeight, p, v.JointIDs.X, v.Weights.X, joints);
+            AddJoint(ref skinned, ref validWeight, p, v.JointIDs.Y, v.Weights.Y, joints);
+            AddJoint(ref skinned, ref validWeight, p, v.JointIDs.Z, v.Weights.Z, joints);
+            AddJoint(ref skinned, ref validWeight, p, v.JointIDs.W, v.Weights.W, joints);
+
+            if (validWeight <= 0.0001f)
+                return v.Position;
+
+            return (skinned / validWeight).Xyz;
+        }
+
+        private static void AddJoint(ref Vector4 skinned, ref float validWeight,
+                                    Vector4 p, int jointID, float weight, Matrix4[] joints)
+        {
+            if (weight <= 0f || jointID < 0 || jointID >= joints.Length)
+                return;
+
+            // Row-vector convention, as in the rest of the engine.
+            skinned += (p * joints[jointID]) * weight;
+            validWeight += weight;
         }
     }
 }

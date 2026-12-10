@@ -40,6 +40,8 @@ public class Game : GameWindow
     private float timer = 0f;
 
     PhysicsWorld physicsWorld;
+
+    GameObject selectedObject;
     public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
             ClientSize = new Vector2i(width, height),
@@ -111,22 +113,21 @@ public class Game : GameWindow
             Rigidbody = new(){ IsStatic = true}
         });
 
+
         scene.AddGameObject(new() {
             Mesh = meshes[2],
             Position = new(-5f, 0.5f, 4f),
-            //Scale = new(0.02f),
             Name = "Porsche",
-            Rigidbody = new()
+            Rigidbody = new() {Mass = 50f}
         });
 
         scene.AddGameObject(new() {
             Mesh = meshes[3],
             Position = new(2f, 0f, 4f),
-            //Rotation = new(0f, 3f, 0f),
-            //Scale = new(0.02f),
-            Name = "Blender Import",
-            Rigidbody = new()
+            Name = "Mannequin",
+            Rigidbody = new() { Mass = 10f, Restitution = 3f }
         });
+
 
         foreach(var obj in scene.GameObjects)
         {
@@ -179,12 +180,12 @@ public class Game : GameWindow
             Position = new(0f, 1.5f, 2f),
             Diffuse = new(0.7f, 0f, 0.2f)
         });
-
+        /*
         scene.AddPointLight(new(){
             Position = new(5f, 1.5f, 2f),
             Diffuse = new(0.1f, 0.7f, 0.2f)
         });
-
+        */
         scene.AddSpotLight(new(){
             Position = new(-5f, 4.5f, 2f),
             Direction = new(0f, -1f, 0f),
@@ -233,11 +234,10 @@ public class Game : GameWindow
 
         //  ---------------------------------------------------- DEBUG -----------------------------------------------------
 
-        GameObject gameObject = scene.GameObjects[5];
-        DrawDebug(gameObject, GetBoundingBoxLines(
-            gameObject.Mesh.minBounds,
-            gameObject.Mesh.maxBounds)
-        );
+        if(selectedObject != null)
+        {
+            DrawDebug(Matrix4.Identity, OBBLines(OBB.FromGameObject(selectedObject)));
+        }
 
         //  ------------------------------------------------------ UI ------------------------------------------------------
 
@@ -269,7 +269,7 @@ public class Game : GameWindow
         if (KeyboardState.IsKeyDown(Keys.Escape))
             Close();
 
-        if(CursorState == CursorState.Grabbed) {
+        if(mode == 0) {
             camera.Move (
                 KeyboardState.IsKeyDown(Keys.W),
                 KeyboardState.IsKeyDown(Keys.S),
@@ -286,19 +286,20 @@ public class Game : GameWindow
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed;  mode = 0; }
 
         scene.GameObjects[0].Rotation =
-            scene.GameObjects[0].Rotation + new Vector3(0.5f * Time.deltaTime, 0f, 0f);
+            scene.GameObjects[0].Rotation + new Quaternion(0.5f * Time.deltaTime, 0f, 0f);
 
+        float speed = 2500f;
         if(KeyboardState.IsKeyDown(Keys.Up))
-            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(0f, 0f, -2500f * Time.deltaTime));
+            selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, -speed * Time.deltaTime));
 
         if(KeyboardState.IsKeyDown(Keys.Down))
-            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(0f, 0f, 2500f * Time.deltaTime));
+            selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, speed * Time.deltaTime));
 
         if(KeyboardState.IsKeyDown(Keys.Right))
-            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(2500f * Time.deltaTime, 0f, 0f));
+            selectedObject.Rigidbody?.AddForce(new Vector3(speed * Time.deltaTime, 0f, 0f));
 
         if(KeyboardState.IsKeyDown(Keys.Left))
-            scene.GameObjects.Last().Rigidbody.AddForce(new Vector3(-2500f * Time.deltaTime, 0f, 0f));
+            selectedObject.Rigidbody?.AddForce(new Vector3(-speed * Time.deltaTime, 0f, 0f));
 
         if (KeyboardState.IsKeyPressed(Keys.D0)) {
             scene.GameObjects.Add(new(){
@@ -308,6 +309,14 @@ public class Game : GameWindow
                 Rigidbody = new()
             });
             physicsWorld.AddBody(scene.GameObjects.Last());
+        }
+
+        if(mode == 0){
+            Ray ray = ScreenRay(width / 2f, height / 2f, width, height);
+            if (physicsWorld.Raycast(ray, 100f, out RayHit hit)) {
+                if(MouseState.IsButtonPressed(MouseButton.Left))
+                    selectedObject = hit.Object;
+            }
         }
     }
 
@@ -328,71 +337,75 @@ public class Game : GameWindow
         base.OnUnload();
     }
 
-    public void DrawDebug(GameObject gameObject, Vector3[] points)
+    public Ray ScreenRay(float screenX, float screenY, int width, int height)
+    {
+        Matrix4 viewProjection = camera.GetViewMatrix()
+            * camera.GetProjectionMatrix((float)width / height);
+        Matrix4 inverse = Matrix4.Invert(viewProjection);
+
+        float ndcX = 2f * screenX / width - 1f;
+        float ndcY = 1f - 2f * screenY / height;
+
+        Vector4 near = new Vector4(ndcX, ndcY, -1f, 1f) * inverse;
+        Vector4 far  = new Vector4(ndcX, ndcY,  1f, 1f) * inverse;
+
+        Vector3 origin = near.Xyz / near.W;
+        Vector3 target = far.Xyz / far.W;
+
+        return new Ray(origin, target - origin);
+    }
+
+    private static readonly int[] BoxEdges =
+    [
+        0, 1, 1, 2, 2, 3, 3, 0,
+        4, 5, 5, 6, 6, 7, 7, 4,
+        0, 4, 1, 5, 2, 6, 3, 7
+    ];
+
+    public static Vector3[] OBBLines(OBB box)
+    {
+        Vector3 ex = box.Axes[0] * box.HalfExtents.X;
+        Vector3 ey = box.Axes[1] * box.HalfExtents.Y;
+        Vector3 ez = box.Axes[2] * box.HalfExtents.Z;
+        Vector3 c = box.Center;
+
+        Vector3[] corners =
+        [
+            c - ex - ey - ez, c + ex - ey - ez, c + ex + ey - ez, c - ex + ey - ez,
+            c - ex - ey + ez, c + ex - ey + ez, c + ex + ey + ez, c - ex + ey + ez
+        ];
+
+        Vector3[] lines = new Vector3[BoxEdges.Length];
+        for (int i = 0; i < BoxEdges.Length; i++)
+            lines[i] = corners[BoxEdges[i]];
+
+        return lines;
+    }
+
+    public void DrawDebug(Matrix4 model, Vector3[] points)
     {
         if (points.Length < 2)
             return;
 
         float[] vertices = new float[points.Length * 3];
-
         for (int i = 0; i < points.Length; i++)
         {
-            vertices[i * 3] = points[i].X;
+            vertices[i * 3]     = points[i].X;
             vertices[i * 3 + 1] = points[i].Y;
             vertices[i * 3 + 2] = points[i].Z;
         }
 
         GL.BindVertexArray(vao);
         GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
-
-        GL.BufferData(
-            BufferTarget.ArrayBuffer,
-            vertices.Length * sizeof(float),
-            vertices,
-            BufferUsageHint.DynamicDraw);
+        GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * sizeof(float), vertices, BufferUsageHint.DynamicDraw);
 
         shaders[3].Use();
-
-        shaders[3].SetMatrix4("model", gameObject.GetModelMatrix());
+        shaders[3].SetMatrix4("model", model);
         shaders[3].SetMatrix4("view", camera.GetViewMatrix());
         shaders[3].SetMatrix4("projection", camera.GetProjectionMatrix((float)width / height));
 
-        GL.DrawArrays(
-            PrimitiveType.Lines,
-            0,
-            points.Length);
-
+        GL.DrawArrays(PrimitiveType.Lines, 0, points.Length);
         GL.BindVertexArray(0);
-    }
-
-    private Vector3[] GetBoundingBoxLines(Vector3 min, Vector3 max)
-    {
-        Vector3[] corners =
-        [
-            new(min.X, min.Y, min.Z), // 0
-            new(max.X, min.Y, min.Z), // 1
-            new(max.X, max.Y, min.Z), // 2
-            new(min.X, max.Y, min.Z), // 3
-
-            new(min.X, min.Y, max.Z), // 4
-            new(max.X, min.Y, max.Z), // 5
-            new(max.X, max.Y, max.Z), // 6
-            new(min.X, max.Y, max.Z)  // 7
-        ];
-
-        int[] edges =
-        [
-            0, 1, 1, 2, 2, 3, 3, 0,
-            4, 5, 5, 6, 6, 7, 7, 4,
-            0, 4, 1, 5, 2, 6, 3, 7
-        ];
-
-        Vector3[] lines = new Vector3[edges.Length];
-
-        for (int i = 0; i < edges.Length; i++)
-            lines[i] = corners[edges[i]];
-
-        return lines;
     }
 
     public void CameraStatistics()
