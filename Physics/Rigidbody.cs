@@ -77,6 +77,9 @@ public class Rigidbody
     // Calculate inverse inertia tensor multiplication
     public Vector3 ApplyInverseInertia(Vector3 worldVector)
     {
+        if (IsStatic)
+            return Vector3.Zero;
+
         Quaternion inverseRotation = Quaternion.Invert(Orientation);
 
         Vector3 localVector =

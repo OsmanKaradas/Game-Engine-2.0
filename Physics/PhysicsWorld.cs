@@ -18,12 +18,31 @@ public class PhysicsWorld
             throw new InvalidOperationException(
                 "GameObject has no Rigidbody.");
 
-        if (!objects.Contains(obj)) {
-            obj.Rigidbody.Position = obj.Position;
-            obj.Rigidbody.CenterOfMass = obj.Mesh.GetCenterOfMass() * obj.Scale;
-            objects.Add(obj);
-        }
+        if (objects.Contains(obj))
+            return;
 
+        Rigidbody body = obj.Rigidbody;
+
+        body.Position = obj.Position;
+        body.Orientation = obj.Rotation;
+
+        // Center of mass in scaled local coordinates.
+        body.CenterOfMass = obj.Mesh.GetCenterOfMass() * obj.Scale;
+
+        // Approximate the object's inertia using its bounding box.
+        Vector3 halfExtents =
+            (obj.Mesh.maxBounds - obj.Mesh.minBounds) * 0.5f;
+
+        halfExtents *= new Vector3(
+            MathF.Abs(obj.Scale.X),
+            MathF.Abs(obj.Scale.Y),
+            MathF.Abs(obj.Scale.Z)
+        );
+
+        if (!body.IsStatic)
+            body.SetBoxInertia(halfExtents);
+
+        objects.Add(obj);
     }
 
     public void RemoveBody(GameObject obj)

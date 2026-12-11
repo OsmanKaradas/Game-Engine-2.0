@@ -138,7 +138,8 @@ public class Game : GameWindow
             if(obj.Rigidbody == null) continue;
             physicsWorld.AddBody(obj);
         }
-
+        scene.GameObjects[0].Rigidbody!.AngularVelocity =
+            new Vector3(0.5f, 0f, 0f);
         //  ------------------------------------------------- ANIMATIONS ---------------------------------------------------
 
         Armature armature = new(import_mannequin.LogicalSkins[0]);
@@ -288,9 +289,6 @@ public class Game : GameWindow
 
         if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal;  mode = 1; }
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed;  mode = 0; }
-
-        scene.GameObjects[0].Rotation =
-            scene.GameObjects[0].Rotation + new Quaternion(0.5f * Time.deltaTime, 0f, 0f);
 
         if(selectedObject?.Rigidbody != null)
         {
