@@ -10,6 +10,7 @@ public static class Collision
     private const float PositionSlop = 0.001f;
     private const float Epsilon = 0.000001f;
 
+
     public static bool ResolveCollision(
         Rigidbody a,
         Rigidbody b,
@@ -27,67 +28,26 @@ public static class Collision
         Vector3 pointA = GetSupportFaceCenter(boxA, normal);
         Vector3 pointB = GetSupportFaceCenter(boxB, -normal);
 
-        Vector3 contactPoint = (pointA + pointB) * 0.5f;
+        // Apply collision impulse.
+        ApplyImpulse(
+            a,
+            b,
+            normal,
+            pointA,
+            pointB
+        );
 
-        // Calculate impulses before changing positions.
-        ApplyImpulse(a, b, normal, contactPoint);
-
-        // Remove remaining penetration.
-        CorrectPosition(a, b, normal, penetration);
+        // Correct positional overlap.
+        CorrectPosition(
+            a,
+            b,
+            normal,
+            penetration
+        );
 
         return true;
     }
 
-    private static Vector3 GetSupportFaceCenter(
-        OBB box,
-        Vector3 direction)
-    {
-        // Find the box axis most aligned with the contact direction.
-        int bestAxis = 0;
-        float maxAlignment = 0f;
-
-        for (int i = 0; i < 3; i++)
-        {
-            float alignment = MathF.Abs(
-                Vector3.Dot(direction, box.Axes[i]));
-
-            if (alignment > maxAlignment)
-            {
-                maxAlignment = alignment;
-                bestAxis = i;
-            }
-        }
-
-        // Move from the center to the center of the selected face.
-        float sign = Vector3.Dot(
-            direction, box.Axes[bestAxis]) >= 0f ? 1f : -1f;
-
-        return box.Center +
-            box.Axes[bestAxis] *
-            box.HalfExtents[bestAxis] *
-            sign;
-    }
-
-    private static Vector3 GetSupportPoint(OBB box, Vector3 direction)
-    {
-        Vector3 result = box.Center;
-
-        for (int i = 0; i < 3; i++)
-        {
-            float projection =
-                Vector3.Dot(direction, box.Axes[i]);
-
-            if (MathF.Abs(projection) < 1e-5f)
-                continue;
-
-            float sign = projection > 0f ? 1f : -1f;
-
-            result += box.Axes[i] *
-                    box.HalfExtents[i] * sign;
-        }
-
-        return result;
-    }
 
     private static void CorrectPosition(
         Rigidbody a,
@@ -118,7 +78,8 @@ public static class Collision
         Rigidbody a,
         Rigidbody b,
         Vector3 normal,
-        Vector3 contactPoint)
+        Vector3 pointA,
+        Vector3 pointB)
     {
         float invMassA = GetInverseMass(a);
         float invMassB = GetInverseMass(b);
@@ -126,23 +87,16 @@ public static class Collision
         if (invMassA + invMassB <= 0f)
             return;
 
-        // World-space centers of mass.
-        Vector3 comA = a.Position +
-            Vector3.Transform(a.CenterOfMass, a.Orientation);
-
-        Vector3 comB = b.Position +
-            Vector3.Transform(b.CenterOfMass, b.Orientation);
-
-        // Lever arms from center of mass to contact point.
-        Vector3 rA = contactPoint - a.CenterOfMass;
-        Vector3 rB = contactPoint - b.CenterOfMass;
+        // Lever arms from centers of mass.
+        Vector3 ra = pointA - a.CenterOfMass;
+        Vector3 rb = pointB - b.CenterOfMass;
 
         // Velocity at contact points.
         Vector3 velocityA =
-            a.Velocity + Vector3.Cross(a.AngularVelocity, rA);
+            a.Velocity + Vector3.Cross(a.AngularVelocity, ra);
 
         Vector3 velocityB =
-            b.Velocity + Vector3.Cross(b.AngularVelocity, rB);
+            b.Velocity + Vector3.Cross(b.AngularVelocity, rb);
 
         Vector3 relativeVelocity = velocityB - velocityA;
 
@@ -154,120 +108,224 @@ public static class Collision
 
         float restitution = MathF.Min(
             a.Restitution,
-            b.Restitution
-        );
+            b.Restitution);
 
-        // Calculate rotational contribution to the denominator.
-        Vector3 rnA = Vector3.Cross(rA, normal);
-        Vector3 rnB = Vector3.Cross(rB, normal);
+        // Effective mass includes rotational inertia.
+        Vector3 crossA = Vector3.Cross(ra, normal);
+        Vector3 crossB = Vector3.Cross(rb, normal);
 
-        Vector3 angularA = a.ApplyInverseInertia(rnA);
-        Vector3 angularB = b.ApplyInverseInertia(rnB);
+        Vector3 angularA = ApplyInverseInertia(
+            a, crossA, a.InertiaHalfExtents);
 
-        float angularEffectA =
-            Vector3.Dot(normal, Vector3.Cross(angularA, rA));
+        Vector3 angularB = ApplyInverseInertia(
+            b, crossB, b.InertiaHalfExtents);
 
-        float angularEffectB =
-            Vector3.Dot(normal, Vector3.Cross(angularB, rB));
+        float rotationalMass =
+            Vector3.Dot(
+                Vector3.Cross(angularA, ra)
+                + Vector3.Cross(angularB, rb),
+                normal);
 
         float denominator =
-            invMassA + invMassB +
-            angularEffectA + angularEffectB;
+            invMassA + invMassB + rotationalMass;
 
         if (denominator <= Epsilon)
             return;
 
-        // Normal impulse.
-        float j = -(1f + restitution) *
-                  velocityAlongNormal / denominator;
+        float j = -(1f + restitution)
+                  * velocityAlongNormal
+                  / denominator;
 
         Vector3 impulse = normal * j;
 
-        ApplyImpulseToBody(a, -impulse, rA, invMassA);
-        ApplyImpulseToBody(b, impulse, rB, invMassB);
+        ApplyImpulseToBody(a, -impulse, ra, a.InertiaHalfExtents);
+        ApplyImpulseToBody(b, impulse, rb, b.InertiaHalfExtents);
 
         // --------------------------------
         // FRICTION
         // --------------------------------
 
         velocityA =
-            a.Velocity + Vector3.Cross(a.AngularVelocity, rA);
+            a.Velocity + Vector3.Cross(a.AngularVelocity, ra);
 
         velocityB =
-            b.Velocity + Vector3.Cross(b.AngularVelocity, rB);
+            b.Velocity + Vector3.Cross(b.AngularVelocity, rb);
 
         relativeVelocity = velocityB - velocityA;
 
-        Vector3 tangent = relativeVelocity -
-            Vector3.Dot(relativeVelocity, normal) * normal;
+        Vector3 tangent = relativeVelocity
+            - Vector3.Dot(relativeVelocity, normal) * normal;
 
         if (tangent.LengthSquared < Epsilon)
             return;
 
         tangent.Normalize();
 
-        Vector3 rtA = Vector3.Cross(rA, tangent);
-        Vector3 rtB = Vector3.Cross(rB, tangent);
+        Vector3 tangentCrossA = Vector3.Cross(ra, tangent);
+        Vector3 tangentCrossB = Vector3.Cross(rb, tangent);
 
-        float frictionDenominator =
+        Vector3 tangentAngularA = ApplyInverseInertia(
+            a, tangentCrossA, a.InertiaHalfExtents);
+
+        Vector3 tangentAngularB = ApplyInverseInertia(
+            b, tangentCrossB, b.InertiaHalfExtents);
+
+        float tangentDenominator =
             invMassA + invMassB +
             Vector3.Dot(
-                tangent,
-                Vector3.Cross(a.ApplyInverseInertia(rtA), rA)
-            ) +
-            Vector3.Dot(
-                tangent,
-                Vector3.Cross(b.ApplyInverseInertia(rtB), rB)
-            );
+                Vector3.Cross(tangentAngularA, ra)
+                + Vector3.Cross(tangentAngularB, rb),
+                tangent);
 
-        if (frictionDenominator <= Epsilon)
+        if (tangentDenominator <= Epsilon)
             return;
 
         float jt = -Vector3.Dot(relativeVelocity, tangent)
-                   / frictionDenominator;
+                   / tangentDenominator;
 
         float staticFriction = MathF.Sqrt(
-            a.StaticFriction * b.StaticFriction
-        );
+            a.StaticFriction * b.StaticFriction);
 
         float dynamicFriction = MathF.Sqrt(
-            a.DynamicFriction * b.DynamicFriction
-        );
-
-        float maxStaticFriction = j * staticFriction;
+            a.DynamicFriction * b.DynamicFriction);
 
         Vector3 frictionImpulse;
 
+        float maxStaticFriction = j * staticFriction;
+        float maxDynamicFriction = j * dynamicFriction;
+
         if (MathF.Abs(jt) <= maxStaticFriction)
         {
+            // Static friction
             frictionImpulse = tangent * jt;
         }
         else
         {
-            frictionImpulse =
-                tangent * (-j * dynamicFriction);
+            // Dynamic friction
+            float clampedJt = Math.Clamp(
+                jt,
+                -maxDynamicFriction,
+                maxDynamicFriction);
+
+            frictionImpulse = tangent * clampedJt;
         }
 
-        ApplyImpulseToBody(a, -frictionImpulse, rA, invMassA);
-        ApplyImpulseToBody(b, frictionImpulse, rB, invMassB);
+        ApplyImpulseToBody(
+            a, -frictionImpulse, ra, a.InertiaHalfExtents);
+
+        ApplyImpulseToBody(
+            b, frictionImpulse, rb, b.InertiaHalfExtents);
     }
 
     private static void ApplyImpulseToBody(
         Rigidbody body,
         Vector3 impulse,
         Vector3 leverArm,
-        float inverseMass)
+        Vector3 halfExtents)
     {
-        if (inverseMass <= 0f)
+        if (body.IsStatic)
             return;
 
-        body.Velocity += impulse * inverseMass;
+        // Linear velocity change.
+        body.Velocity += impulse / body.Mass;
 
+        // Angular velocity change.
         Vector3 angularImpulse =
             Vector3.Cross(leverArm, impulse);
 
-        body.AngularVelocity +=
-            body.ApplyInverseInertia(angularImpulse);
+        body.AngularVelocity += ApplyInverseInertia(
+            body, angularImpulse, halfExtents);
+    }
+
+    // Applies the inverse world-space inertia tensor.
+    private static Vector3 ApplyInverseInertia(
+        Rigidbody body,
+        Vector3 value,
+        Vector3 halfExtents)
+    {
+        if (body.IsStatic)
+            return Vector3.Zero;
+
+        Vector3 inertia = body.GetLocalInertia(halfExtents);
+
+        Quaternion inverseRotation =
+            Quaternion.Invert(body.Orientation);
+
+        Vector3 localValue = Vector3.Transform(
+            value, inverseRotation);
+
+        Vector3 localResult = new(
+            inertia.X > Epsilon ? localValue.X / inertia.X : 0f,
+            inertia.Y > Epsilon ? localValue.Y / inertia.Y : 0f,
+            inertia.Z > Epsilon ? localValue.Z / inertia.Z : 0f
+        );
+
+        return Vector3.Transform(
+            localResult, body.Orientation);
+    }
+
+    private static Vector3 GetSupportPoint(
+        OBB box,
+        Vector3 direction)
+    {
+        Vector3 result = box.Center;
+
+        for (int i = 0; i < 3; i++)
+        {
+            float sign =
+                Vector3.Dot(box.Axes[i], direction) >= 0f
+                    ? 1f
+                    : -1f;
+
+            Vector3 axis = box.Axes[i];
+
+            float extent = i switch
+            {
+                0 => box.HalfExtents.X,
+                1 => box.HalfExtents.Y,
+                _ => box.HalfExtents.Z
+            };
+
+            result += axis * extent * sign;
+        }
+
+        return result;
+    }
+
+    private static Vector3 GetSupportFaceCenter(
+        OBB box,
+        Vector3 direction)
+    {
+        int bestAxis = 0;
+        float bestDot = MathF.Abs(
+            Vector3.Dot(box.Axes[0], direction));
+
+        for (int i = 1; i < 3; i++)
+        {
+            float dot = MathF.Abs(
+                Vector3.Dot(box.Axes[i], direction));
+
+            if (dot > bestDot)
+            {
+                bestDot = dot;
+                bestAxis = i;
+            }
+        }
+
+        Vector3 axis = box.Axes[bestAxis];
+
+        float extent = bestAxis switch
+        {
+            0 => box.HalfExtents.X,
+            1 => box.HalfExtents.Y,
+            _ => box.HalfExtents.Z
+        };
+
+        float sign = Vector3.Dot(axis, direction) >= 0f
+            ? 1f
+            : -1f;
+
+        return box.Center + axis * extent * sign;
     }
 
     private static float GetInverseMass(Rigidbody body)
@@ -278,7 +336,6 @@ public static class Collision
         return 1f / body.Mass;
     }
 }
-
 
 
 public struct OBB
@@ -318,19 +375,12 @@ public struct OBB
         Matrix4 model = obj.GetModelMatrix();
 
         // Transform the local center into world space.
-        Vector3 center =
-            (new Vector4(localCenter, 1f) * model).Xyz;
+        Vector3 center = (new Vector4(localCenter, 1f) * model).Xyz;
 
         // Transform the local axes into world directions.
-        // Normalize them so that scale is not applied twice.
-        Vector3 axisX =
-            (new Vector4(Vector3.UnitX, 0f) * model).Xyz.Normalized();
-
-        Vector3 axisY =
-            (new Vector4(Vector3.UnitY, 0f) * model).Xyz.Normalized();
-
-        Vector3 axisZ =
-            (new Vector4(Vector3.UnitZ, 0f) * model).Xyz.Normalized();
+        Vector3 axisX = (new Vector4(Vector3.UnitX, 0f) * model).Xyz.Normalized();
+        Vector3 axisY = (new Vector4(Vector3.UnitY, 0f) * model).Xyz.Normalized();
+        Vector3 axisZ = (new Vector4(Vector3.UnitZ, 0f) * model).Xyz.Normalized();
 
         Vector3 halfExtents = new(
             localHalfExtents.X * MathF.Abs(obj.Scale.X),
@@ -450,9 +500,7 @@ public static class SAT
         return true;
     }
 
-    private static float GetProjectionRadius(
-        OBB box,
-        Vector3 axis)
+    private static float GetProjectionRadius(OBB box, Vector3 axis)
     {
         return
             box.HalfExtents.X *
@@ -465,4 +513,3 @@ public static class SAT
                 MathF.Abs(Vector3.Dot(box.Axes[2], axis));
     }
 }
-

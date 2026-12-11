@@ -23,25 +23,14 @@ public class PhysicsWorld
 
         Rigidbody body = obj.Rigidbody;
 
+        // Initialize physics transform.
         body.Position = obj.Position;
         body.Orientation = obj.Rotation;
 
-        // Center of mass in scaled local coordinates.
+        // Initialize inertia using actual object dimensions.
+        OBB box = OBB.FromGameObject(obj);
+        body.InertiaHalfExtents = box.HalfExtents;
         body.CenterOfMass = obj.Mesh.GetCenterOfMass() * obj.Scale;
-
-        // Approximate the object's inertia using its bounding box.
-        Vector3 halfExtents =
-            (obj.Mesh.maxBounds - obj.Mesh.minBounds) * 0.5f;
-
-        halfExtents *= new Vector3(
-            MathF.Abs(obj.Scale.X),
-            MathF.Abs(obj.Scale.Y),
-            MathF.Abs(obj.Scale.Z)
-        );
-
-        if (!body.IsStatic)
-            body.SetBoxInertia(halfExtents);
-
         objects.Add(obj);
     }
 
@@ -72,7 +61,8 @@ public class PhysicsWorld
 
             body.Update(deltaTime);
 
-            if (!body.IsStatic){
+            if (!body.IsStatic)
+            {
                 obj.Position = body.Position;
                 obj.Rotation = body.Orientation;
             }
@@ -108,7 +98,7 @@ public class PhysicsWorld
                     Collision.ResolveCollision(
                         a, b, boxA, boxB);
 
-                    // Synchronize corrected transforms.
+                    // Synchronize corrected positions.
                     if (!a.IsStatic)
                     {
                         objA.Position = a.Position;
