@@ -102,6 +102,18 @@ public static class Model
                 vertexList.Add(px);
                 vertexList.Add(py);
                 vertexList.Add(pz);
+
+                // JointIDs: 4 floats
+                vertexList.Add(0f);
+                vertexList.Add(0f);
+                vertexList.Add(0f);
+                vertexList.Add(0f);
+
+                // Weights: 4 floats
+                vertexList.Add(0f);
+                vertexList.Add(0f);
+                vertexList.Add(0f);
+                vertexList.Add(0f);
             }
         }
 

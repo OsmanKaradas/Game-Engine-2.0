@@ -18,20 +18,12 @@ public class PhysicsWorld
             throw new InvalidOperationException(
                 "GameObject has no Rigidbody.");
 
-        if (objects.Contains(obj))
-            return;
+        if (!objects.Contains(obj)) {
+            obj.Rigidbody.Position = obj.Position;
+            obj.Rigidbody.CenterOfMass = obj.Mesh.GetCenterOfMass() * obj.Scale;
+            objects.Add(obj);
+        }
 
-        Rigidbody body = obj.Rigidbody;
-
-        // Initialize physics transform.
-        body.Position = obj.Position;
-        body.Orientation = obj.Rotation;
-
-        // Initialize inertia using actual object dimensions.
-        OBB box = OBB.FromGameObject(obj);
-        body.InertiaHalfExtents = box.HalfExtents;
-
-        objects.Add(obj);
     }
 
     public void RemoveBody(GameObject obj)
@@ -61,8 +53,7 @@ public class PhysicsWorld
 
             body.Update(deltaTime);
 
-            if (!body.IsStatic)
-            {
+            if (!body.IsStatic){
                 obj.Position = body.Position;
                 obj.Rotation = body.Orientation;
             }
@@ -98,7 +89,7 @@ public class PhysicsWorld
                     Collision.ResolveCollision(
                         a, b, boxA, boxB);
 
-                    // Synchronize corrected positions.
+                    // Synchronize corrected transforms.
                     if (!a.IsStatic)
                     {
                         objA.Position = a.Position;

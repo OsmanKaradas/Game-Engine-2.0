@@ -85,11 +85,15 @@ public class Game : GameWindow
         Model.CreatePlane(out vertices, out indices);
         Mesh planeMesh = new(vertices, indices);
 
+        Model.CreateSphere(32, out vertices, out indices);
+        Mesh sphereMesh = new(vertices, indices);
+
         meshes = [
             cubeMesh,
             planeMesh,
             new(import_porsche.LogicalMeshes[0]),
             new(import_mannequin.LogicalMeshes[0]),
+            sphereMesh
         ];
 
         //  ------------------------------------------------ GAMEOBJECTS ---------------------------------------------------
@@ -118,14 +122,14 @@ public class Game : GameWindow
             Mesh = meshes[2],
             Position = new(-5f, 0.5f, 4f),
             Name = "Porsche",
-            Rigidbody = new() {Mass = 50f}
+            Rigidbody = new() {Mass = 1000f}
         });
 
         scene.AddGameObject(new() {
             Mesh = meshes[3],
             Position = new(2f, 0f, 4f),
             Name = "Mannequin",
-            Rigidbody = new() { Mass = 10f, Restitution = 1f }
+            Rigidbody = new() { Mass = 10f}
         });
 
 
@@ -236,7 +240,7 @@ public class Game : GameWindow
 
         if(selectedObject != null)
         {
-            DrawDebug(Matrix4.Identity, OBBLines(OBB.FromGameObject(selectedObject)));
+            DrawDebug(selectedObject);
         }
 
         //  ------------------------------------------------------ UI ------------------------------------------------------
@@ -385,8 +389,9 @@ public class Game : GameWindow
         return lines;
     }
 
-    public void DrawDebug(Matrix4 model, Vector3[] points)
+    public void DrawDebug(GameObject gameObject)
     {
+        Vector3[] points = OBBLines(OBB.FromGameObject(gameObject));
         if (points.Length < 2)
             return;
 
@@ -403,11 +408,29 @@ public class Game : GameWindow
         GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * sizeof(float), vertices, BufferUsageHint.DynamicDraw);
 
         shaders[3].Use();
-        shaders[3].SetMatrix4("model", model);
+        shaders[3].SetMatrix4("model", Matrix4.Identity);
         shaders[3].SetMatrix4("view", camera.GetViewMatrix());
         shaders[3].SetMatrix4("projection", camera.GetProjectionMatrix((float)width / height));
 
         GL.DrawArrays(PrimitiveType.Lines, 0, points.Length);
+        GL.BindVertexArray(0);
+
+        if(gameObject.Rigidbody == null) return;
+        GL.BindVertexArray(vao);
+
+        Vector3 worldCOM = gameObject.Position +
+            Vector3.Transform(
+                gameObject.Rigidbody.CenterOfMass * gameObject.Scale,
+                gameObject.Rotation
+            );
+
+        Matrix4 model =
+            Matrix4.CreateScale(0.1f) *
+            Matrix4.CreateTranslation(worldCOM);
+
+        shaders[3].SetMatrix4("model", model);
+        meshes[4].Draw();
+
         GL.BindVertexArray(0);
     }
 
@@ -528,21 +551,30 @@ public class Game : GameWindow
                     gameObject.Position.X, gameObject.Position.Y, gameObject.Position.Z
                 );
 
-                if(ImGui.DragFloat3("Position", ref position, 0.05f))
+                if(ImGui.DragFloat3("Position", ref position, 0.5f))
                     gameObject.Position = new(position.X, position.Y, position.Z);
 
-                var rotation = new System.Numerics.Vector3(
-                    gameObject.Rotation.X, gameObject.Rotation.Y, gameObject.Rotation.Z
+                var rotation = gameObject.Rotation.ToEulerAngles();
+
+                var angles = new System.Numerics.Vector3(
+                    MathHelper.RadiansToDegrees(rotation.X),
+                    MathHelper.RadiansToDegrees(rotation.Y),
+                    MathHelper.RadiansToDegrees(rotation.Z)
                 );
 
-                if(ImGui.DragFloat3("Rotation", ref rotation, 0.05f))
-                    gameObject.Rotation = new(rotation.X, rotation.Y, rotation.Z);
+                if (ImGui.DragFloat3("Rotation", ref angles, 0.5f)) {
+                    gameObject.Rotation = Quaternion.FromEulerAngles(
+                        MathHelper.DegreesToRadians(angles.X),
+                        MathHelper.DegreesToRadians(angles.Y),
+                        MathHelper.DegreesToRadians(angles.Z)
+                    );
+                }
 
                 var scale = new System.Numerics.Vector3(
                     gameObject.Scale.X, gameObject.Scale.Y, gameObject.Scale.Z
                 );
 
-                if(ImGui.DragFloat3("Scale", ref scale, 0.05f))
+                if(ImGui.DragFloat3("Scale", ref scale, 0.5f))
                     gameObject.Scale = new(scale.X, scale.Y, scale.Z);
 
                 ImGui.PopID();

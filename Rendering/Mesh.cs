@@ -316,5 +316,29 @@ namespace Rendering
             skinned += (p * joints[jointID]) * weight;
             validWeight += weight;
         }
+
+        public Vector3 GetCenterOfMass()
+        {
+            Vector3 weightedCentroid = Vector3.Zero;
+            float totalVolume = 0f;
+
+            for(int i = 0; i < indices.Count(); i += 3)
+            {
+                Vector3 a = vertices[indices[i]].Position;
+                Vector3 b = vertices[indices[i + 1]].Position;
+                Vector3 c = vertices[indices[i + 2]].Position;
+
+                float volume = Vector3.Dot(a, Vector3.Cross(b, c)) / 6f;
+                Vector3 centroid = (a + b + c) / 4f;
+
+                weightedCentroid += volume * centroid;
+                totalVolume += volume;
+            }
+
+            if (MathF.Abs(totalVolume) < 1e-6f)
+                return Vector3.Zero;
+
+            return weightedCentroid / totalVolume;
+        }
     }
 }
