@@ -1,4 +1,3 @@
-
 using System;
 using OpenTK.Mathematics;
 
@@ -14,7 +13,7 @@ public class Rigidbody
     public Vector3 Velocity { get; set; }
     public Vector3 Acceleration { get; set; }
 
-    // Angular motion
+    // Angular motion (world space)
     public Vector3 AngularVelocity { get; set; }
     public Vector3 AngularAcceleration { get; set; }
 
@@ -36,100 +35,76 @@ public class Rigidbody
     public bool UseGravity { get; set; } = true;
     public bool IsStatic { get; set; } = false;
 
-    // Accumulated forces and torques
     private Vector3 force;
-    private Vector3 torque;
+    public Vector3 torque;
 
-    public Rigidbody()
-    {
-    }
+    public Rigidbody() { }
 
-    // Apply force at the center of mass
+    public Vector3 WorldCenterOfMass =>
+        Position + Vector3.Transform(CenterOfMass, Orientation);
+
     public void AddForce(Vector3 value)
     {
         if (!IsStatic)
             force += value;
     }
 
-    // Apply torque directly
     public void AddTorque(Vector3 value)
     {
         if (!IsStatic)
             torque += value;
     }
 
-    // Apply force at a world-space position
+    // Apply force at a world-space point; produces torque about the COM
     public void AddForceAtPosition(Vector3 value, Vector3 worldPosition)
     {
         if (IsStatic)
             return;
 
         force += value;
-
-        Vector3 worldCOM = Position +
-            Vector3.Transform(CenterOfMass, Orientation);
-
-        Vector3 leverArm = worldPosition - worldCOM;
-
-        torque += Vector3.Cross(leverArm, value);
+        torque += Vector3.Cross(worldPosition - WorldCenterOfMass, value);
     }
 
-    // Calculate inverse inertia tensor multiplication
+    // Multiply a world-space torque by the world-space inverse inertia tensor
     public Vector3 ApplyInverseInertia(Vector3 worldVector)
     {
         if (IsStatic)
             return Vector3.Zero;
 
         Quaternion inverseRotation = Quaternion.Invert(Orientation);
-
-        Vector3 localVector =
-            Vector3.Transform(worldVector, inverseRotation);
+        Vector3 localVector = Vector3.Transform(worldVector, inverseRotation);
 
         Vector3 localResult = new Vector3(
-            InertiaTensor.X > 1e-6f
-                ? localVector.X / InertiaTensor.X : 0f,
-
-            InertiaTensor.Y > 1e-6f
-                ? localVector.Y / InertiaTensor.Y : 0f,
-
-            InertiaTensor.Z > 1e-6f
-                ? localVector.Z / InertiaTensor.Z : 0f
+            InertiaTensor.X > 1e-6f ? localVector.X / InertiaTensor.X : 0f,
+            InertiaTensor.Y > 1e-6f ? localVector.Y / InertiaTensor.Y : 0f,
+            InertiaTensor.Z > 1e-6f ? localVector.Z / InertiaTensor.Z : 0f
         );
 
         return Vector3.Transform(localResult, Orientation);
     }
 
-    // Integrate orientation using angular velocity
+    // Integrate orientation from world-space angular velocity
     private void IntegrateRotation(float deltaTime)
     {
         float angularSpeed = AngularVelocity.Length;
-
         if (angularSpeed < 1e-6f)
             return;
 
         Vector3 axis = AngularVelocity / angularSpeed;
         float angle = angularSpeed * deltaTime;
 
-        Quaternion deltaRotation =
-            Quaternion.FromAxisAngle(axis, angle);
-
-        Orientation = Quaternion.Normalize(
-            deltaRotation * Orientation
-        );
+        Quaternion deltaRotation = Quaternion.FromAxisAngle(axis, angle);
+        Orientation = Quaternion.Normalize(deltaRotation * Orientation);
     }
 
-    // Calculate inertia tensor for a box
+    // Box inertia about the center of mass, in local space
     public void SetBoxInertia(Vector3 halfExtents)
     {
+        float m = Mass / 3f;
         InertiaTensor = new Vector3(
-            Mass / 3f * (halfExtents.Y * halfExtents.Y +
-                         halfExtents.Z * halfExtents.Z),
-
-            Mass / 3f * (halfExtents.X * halfExtents.X +
-                         halfExtents.Z * halfExtents.Z),
-
-            Mass / 3f * (halfExtents.X * halfExtents.X +
-                         halfExtents.Y * halfExtents.Y)
+            m * (halfExtents.Y * halfExtents.Y + halfExtents.Z * halfExtents.Z),
+            m * (halfExtents.X * halfExtents.X + halfExtents.Z * halfExtents.Z),
+            m * (halfExtents.X * halfExtents.X + halfExtents.Y * halfExtents.Y)
         );
     }
 
@@ -138,53 +113,88 @@ public class Rigidbody
         if (IsStatic)
         {
             Velocity = Vector3.Zero;
-            Acceleration = Vector3.Zero;
             AngularVelocity = Vector3.Zero;
+            Acceleration = Vector3.Zero;
             AngularAcceleration = Vector3.Zero;
-
             force = Vector3.Zero;
             torque = Vector3.Zero;
             return;
         }
 
         if (Mass <= 0f)
-            throw new InvalidOperationException(
-                "Mass must be greater than zero."
-            );
+            throw new InvalidOperationException("Mass must be greater than zero.");
 
-        // Save old world-space center of mass
-        Vector3 oldWorldCOM = Position +
-            Vector3.Transform(CenterOfMass, Orientation);
+        // -------------------------
+        // LINEAR MOTION
+        // -------------------------
 
-        // Linear acceleration
         Acceleration = force / Mass;
 
         if (UseGravity)
             Acceleration = new(Acceleration.X, Acceleration.Y + Gravity, Acceleration.Z);
 
-        // Linear integration
         Velocity += Acceleration * deltaTime;
+        Position += Velocity * deltaTime;
+
         Velocity *= MathF.Exp(-LinearDamping * deltaTime);
 
-        Vector3 newWorldCOM = oldWorldCOM + Velocity * deltaTime;
+        // -------------------------
+        // ANGULAR MOTION
+        // -------------------------
 
-        // Angular acceleration
-        AngularAcceleration = ApplyInverseInertia(torque);
+        Quaternion inverseRotation = Quaternion.Invert(Orientation);
 
-        // Angular integration
+        // Convert world-space values into local space.
+        Vector3 localTorque = Vector3.Transform(
+            torque, inverseRotation);
+
+        Vector3 localAngularVelocity = Vector3.Transform(
+            AngularVelocity, inverseRotation);
+
+        // Calculate angular momentum: L = I * omega.
+        Vector3 angularMomentum = new(
+            InertiaTensor.X * localAngularVelocity.X,
+            InertiaTensor.Y * localAngularVelocity.Y,
+            InertiaTensor.Z * localAngularVelocity.Z
+        );
+
+        // Gyroscopic term: omega x (I * omega).
+        Vector3 gyroscopicTorque = Vector3.Cross(
+            localAngularVelocity, angularMomentum);
+
+        // Euler's rigid-body equation:
+        // alpha = I^-1 * (torque - omega x (I * omega)).
+        Vector3 netTorque = localTorque - gyroscopicTorque;
+
+        Vector3 localAngularAcceleration = new(
+            InertiaTensor.X > 1e-6f
+                ? netTorque.X / InertiaTensor.X : 0f,
+
+            InertiaTensor.Y > 1e-6f
+                ? netTorque.Y / InertiaTensor.Y : 0f,
+
+            InertiaTensor.Z > 1e-6f
+                ? netTorque.Z / InertiaTensor.Z : 0f
+        );
+
+        // Convert angular acceleration back into world space.
+        AngularAcceleration = Vector3.Transform(
+            localAngularAcceleration, Orientation);
+
+        // Integrate angular velocity.
         AngularVelocity += AngularAcceleration * deltaTime;
+
+        // Apply angular damping.
         AngularVelocity *= MathF.Exp(-AngularDamping * deltaTime);
 
+        // Integrate orientation.
         IntegrateRotation(deltaTime);
 
-        // Keep the center of mass consistent when the body rotates
-        Position = newWorldCOM -
-            Vector3.Transform(CenterOfMass, Orientation);
+        // -------------------------
+        // CLEAR ACCUMULATED FORCES
+        // -------------------------
 
-        // Clear accumulated forces and torques
         force = Vector3.Zero;
         torque = Vector3.Zero;
     }
-
-
 }

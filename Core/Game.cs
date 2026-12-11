@@ -271,6 +271,11 @@ public class Game : GameWindow
 
         timer += Time.deltaTime;
 
+        Console.WriteLine(
+                $"{scene.GameObjects[6].Name} | Angular velocity: " +
+                $"{scene.GameObjects[6].Rigidbody.AngularVelocity}"
+            );
+
         if (KeyboardState.IsKeyDown(Keys.Escape))
             Close();
 
@@ -404,6 +409,7 @@ public class Game : GameWindow
         GL.BindVertexArray(vao);
         GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
         GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * sizeof(float), vertices, BufferUsageHint.DynamicDraw);
+        GL.Disable(EnableCap.DepthTest);
 
         shaders[3].Use();
         shaders[3].SetMatrix4("model", Matrix4.Identity);
@@ -411,24 +417,24 @@ public class Game : GameWindow
         shaders[3].SetMatrix4("projection", camera.GetProjectionMatrix((float)width / height));
 
         GL.DrawArrays(PrimitiveType.Lines, 0, points.Length);
-        GL.BindVertexArray(0);
 
-        if(gameObject.Rigidbody == null) return;
-        GL.BindVertexArray(vao);
-
-        Vector3 worldCOM = gameObject.Position +
+        if(gameObject.Rigidbody != null)
+        {
+            Vector3 worldCOM = gameObject.Position +
             Vector3.Transform(
                 gameObject.Rigidbody.CenterOfMass * gameObject.Scale,
                 gameObject.Rotation
             );
 
-        Matrix4 model =
-            Matrix4.CreateScale(0.1f) *
-            Matrix4.CreateTranslation(worldCOM);
+            Matrix4 model =
+                Matrix4.CreateScale(0.02f) *
+                Matrix4.CreateTranslation(worldCOM);
 
-        shaders[3].SetMatrix4("model", model);
-        meshes[4].Draw();
+            shaders[3].SetMatrix4("model", model);
+            meshes[4].Draw();
+        }
 
+        GL.Enable(EnableCap.DepthTest);
         GL.BindVertexArray(0);
     }
 

@@ -24,17 +24,48 @@ public static class Collision
             return false;
         }
 
-        // Approximate contact point using the OBB support points.
-        Vector3 pointA = GetSupportPoint(boxA, normal);
-        Vector3 pointB = GetSupportPoint(boxB, -normal);
+        Vector3 pointA = GetSupportFaceCenter(boxA, normal);
+        Vector3 pointB = GetSupportFaceCenter(boxB, -normal);
 
         Vector3 contactPoint = (pointA + pointB) * 0.5f;
 
-        CorrectPosition(a, b, normal, penetration);
-
+        // Calculate impulses before changing positions.
         ApplyImpulse(a, b, normal, contactPoint);
 
+        // Remove remaining penetration.
+        CorrectPosition(a, b, normal, penetration);
+
         return true;
+    }
+
+    private static Vector3 GetSupportFaceCenter(
+        OBB box,
+        Vector3 direction)
+    {
+        // Find the box axis most aligned with the contact direction.
+        int bestAxis = 0;
+        float maxAlignment = 0f;
+
+        for (int i = 0; i < 3; i++)
+        {
+            float alignment = MathF.Abs(
+                Vector3.Dot(direction, box.Axes[i]));
+
+            if (alignment > maxAlignment)
+            {
+                maxAlignment = alignment;
+                bestAxis = i;
+            }
+        }
+
+        // Move from the center to the center of the selected face.
+        float sign = Vector3.Dot(
+            direction, box.Axes[bestAxis]) >= 0f ? 1f : -1f;
+
+        return box.Center +
+            box.Axes[bestAxis] *
+            box.HalfExtents[bestAxis] *
+            sign;
     }
 
     private static Vector3 GetSupportPoint(OBB box, Vector3 direction)
@@ -43,11 +74,16 @@ public static class Collision
 
         for (int i = 0; i < 3; i++)
         {
-            float sign =
-                Vector3.Dot(direction, box.Axes[i]) >= 0f ? 1f : -1f;
+            float projection =
+                Vector3.Dot(direction, box.Axes[i]);
+
+            if (MathF.Abs(projection) < 1e-5f)
+                continue;
+
+            float sign = projection > 0f ? 1f : -1f;
 
             result += box.Axes[i] *
-                      box.HalfExtents[i] * sign;
+                    box.HalfExtents[i] * sign;
         }
 
         return result;
@@ -98,8 +134,8 @@ public static class Collision
             Vector3.Transform(b.CenterOfMass, b.Orientation);
 
         // Lever arms from center of mass to contact point.
-        Vector3 rA = contactPoint - comA;
-        Vector3 rB = contactPoint - comB;
+        Vector3 rA = contactPoint - a.CenterOfMass;
+        Vector3 rB = contactPoint - b.CenterOfMass;
 
         // Velocity at contact points.
         Vector3 velocityA =
