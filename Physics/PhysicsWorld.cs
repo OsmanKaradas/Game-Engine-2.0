@@ -6,6 +6,8 @@ using OpenTK.Mathematics;
 public class PhysicsWorld
 {
     private readonly List<GameObject> objects = new();
+    private readonly List<BallSocketJoint> ballSocketJoints = new();
+    private readonly List<HingeJoint> hingeJoints = new();
 
     private const float FixedDeltaTime = 1f / 60f;
     private const int SolverIterations = 4;
@@ -37,6 +39,26 @@ public class PhysicsWorld
     public void RemoveBody(GameObject obj)
     {
         objects.Remove(obj);
+    }
+
+    public void AddJoint(BallSocketJoint joint)
+    {
+        ballSocketJoints.Add(joint);
+    }
+
+    public void RemoveJoint(BallSocketJoint joint)
+    {
+        ballSocketJoints.Remove(joint);
+    }
+
+    public void AddJoint(HingeJoint joint)
+    {
+        hingeJoints.Add(joint);
+    }
+
+    public void RemoveJoint(HingeJoint joint)
+    {
+        hingeJoints.Remove(joint);
     }
 
     public void Update(float deltaTime)
@@ -110,6 +132,12 @@ public class PhysicsWorld
                         objB.Position = b.Position;
                         objB.Rotation = b.Orientation;
                     }
+
+                    foreach (BallSocketJoint joint in ballSocketJoints)
+                        joint.Solve(FixedDeltaTime);
+
+                    foreach (HingeJoint joint in hingeJoints)
+                        joint.Solve(FixedDeltaTime);
                 }
             }
         }

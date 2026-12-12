@@ -42,6 +42,7 @@ public class Game : GameWindow
     PhysicsWorld physicsWorld;
 
     GameObject selectedObject;
+
     public Game(int width, int height) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
             ClientSize = new Vector2i(width, height),
@@ -117,7 +118,6 @@ public class Game : GameWindow
             Rigidbody = new(){ IsStatic = true}
         });
 
-
         scene.AddGameObject(new() {
             Mesh = meshes[2],
             Position = new(-5f, 0.5f, 4f),
@@ -132,14 +132,35 @@ public class Game : GameWindow
             Rigidbody = new() { Mass = 10f}
         });
 
+        GameObject upperArm = new() { Mesh = cubeMesh, Position = new(2.5f, 2.5f, 0f), Scale = new(0.25f, 0.3f, 1f), Name = "upperArm", Rigidbody = new()};
+        GameObject foreArm = new() { Mesh = cubeMesh, Position = new(2.5f, 2.5f, 1f), Scale = new(0.2f, 0.2f, 1f), Name = "foreArm", Rigidbody = new()};
+        scene.AddGameObject(upperArm);
+        scene.AddGameObject(foreArm);
 
         foreach(var obj in scene.GameObjects)
         {
             if(obj.Rigidbody == null) continue;
             physicsWorld.AddBody(obj);
         }
-        scene.GameObjects[0].Rigidbody!.AngularVelocity =
-            new Vector3(0.5f, 0f, 0f);
+
+        /*
+        Vector3 anchor = new Vector3(0f, 3f, 0f);
+
+        physicsWorld.AddJoint(new BallSocketJoint(scene.GameObjects[1].Rigidbody, scene.GameObjects[2].Rigidbody, anchor));
+        Vector3 elbowPosition = new Vector3(0, 3, 0);
+
+        // Example: hinge rotates around local/world X.
+        Vector3 elbowAxis = Vector3.UnitX;
+
+        physicsWorld.AddJoint(
+            new HingeJoint(
+                upperArm.Rigidbody,
+                foreArm.Rigidbody,
+                elbowPosition,
+                elbowAxis
+            )
+        );
+        */
         //  ------------------------------------------------- ANIMATIONS ---------------------------------------------------
 
         Armature armature = new(import_mannequin.LogicalSkins[0]);
@@ -268,13 +289,7 @@ public class Game : GameWindow
         Time.Update(e.Time);
         Animator.Update();
         physicsWorld.Update(Time.deltaTime);
-
         timer += Time.deltaTime;
-
-        Console.WriteLine(
-                $"{scene.GameObjects[6].Name} | Angular velocity: " +
-                $"{scene.GameObjects[6].Rigidbody.AngularVelocity}"
-            );
 
         if (KeyboardState.IsKeyDown(Keys.Escape))
             Close();
@@ -295,9 +310,20 @@ public class Game : GameWindow
         if(KeyboardState.IsKeyPressed(Keys.D1)) { CursorState = CursorState.Normal;  mode = 1; }
         if(KeyboardState.IsKeyPressed(Keys.D2)) { CursorState = CursorState.Grabbed;  mode = 0; }
 
+
+        if (KeyboardState.IsKeyPressed(Keys.D0)) {
+            scene.GameObjects.Add(new(){
+                Mesh = meshes[0],
+                Position = new(0f, 5f, 0f),
+                Name = $"Game Object {scene.GameObjects.Count}",
+                Rigidbody = new()
+            });
+            physicsWorld.AddBody(scene.GameObjects.Last());
+        }
+
         if(selectedObject?.Rigidbody != null)
         {
-            float force = 25f;
+            float force = 25f * selectedObject.Rigidbody.Mass;
             if(KeyboardState.IsKeyDown(Keys.Up))
                 selectedObject.Rigidbody?.AddForce(new Vector3(0f, 0f, -force));
 
@@ -309,16 +335,6 @@ public class Game : GameWindow
 
             if(KeyboardState.IsKeyDown(Keys.Left))
                 selectedObject.Rigidbody?.AddForce(new Vector3(-force, 0f, 0f));
-
-            if (KeyboardState.IsKeyPressed(Keys.D0)) {
-                scene.GameObjects.Add(new(){
-                    Mesh = meshes[0],
-                    Position = new(0f, 5f, 0f),
-                    Name = $"Game Object {scene.GameObjects.Count}",
-                    Rigidbody = new()
-                });
-                physicsWorld.AddBody(scene.GameObjects.Last());
-            }
         }
 
         if(mode == 0){

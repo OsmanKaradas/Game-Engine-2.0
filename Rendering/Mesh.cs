@@ -19,6 +19,10 @@ namespace Rendering
 
         public Mesh(float[] vertices, uint[] indices)
         {
+            this.vao = vao;
+            this.vbo = vbo;
+            this.ebo = ebo;
+
             this.indices = indices;
 
             // float[] to Vertex[]
@@ -103,9 +107,9 @@ namespace Rendering
 
         public void Delete()
         {
-            vao.Delete();
-            vbo.Delete();
-            ebo.Delete();
+            vao?.Delete();
+            vbo?.Delete();
+            ebo?.Delete();
         }
 
         private void LoadGltfModel(SharpGLTF.Schema2.Mesh mesh, out uint[] Indices, out Vector3[] Positions, out Vector2[] UVs, out Vector3[] Normals, out Vector4i[] JointIDs, out Vector4[] Weights)

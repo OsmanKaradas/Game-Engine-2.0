@@ -22,6 +22,7 @@ public class Rigidbody
     // Physics properties
     public float Mass { get; set; } = 1f;
     public float Restitution { get; set; } = 0.2f;
+
     public float LinearDamping { get; set; } = 2f;
     public float AngularDamping { get; set; } = 3f;
 
@@ -30,6 +31,8 @@ public class Rigidbody
 
     public Vector3 InertiaHalfExtents { get; set; } = Vector3.One * 0.5f;
     public Vector3 CenterOfMass { get; set; }
+    public Vector3 WorldCenterOfMass =>
+        Position + Vector3.Transform(CenterOfMass, Orientation);
 
     public bool UseGravity { get; set; } = true;
     public bool IsStatic { get; set; } = false;
@@ -63,7 +66,7 @@ public class Rigidbody
 
         force += value;
 
-        Vector3 leverArm = point - Position;
+        Vector3 leverArm = point - WorldCenterOfMass;
         torque += Vector3.Cross(leverArm, value);
     }
 
@@ -82,8 +85,7 @@ public class Rigidbody
         }
 
         if (Mass <= 0f)
-            throw new InvalidOperationException(
-                "Mass must be greater than zero.");
+            throw new InvalidOperationException("Mass must be greater than zero.");
 
         // -------------------------
         // LINEAR MOTION
@@ -94,8 +96,10 @@ public class Rigidbody
         if (UseGravity)
             Acceleration.Y += Gravity;
 
+        // Velocity is measured at the center of mass; Position is the mesh origin.
+        Vector3 worldCenterOfMass = WorldCenterOfMass;
         Velocity += Acceleration * deltaTime;
-        Position += Velocity * deltaTime;
+        worldCenterOfMass += Velocity * deltaTime;
 
         Velocity *= MathF.Exp(-LinearDamping * deltaTime);
 
@@ -162,14 +166,15 @@ public class Rigidbody
                 deltaRotation * Orientation);
         }
 
+        // Keep the center of mass on its integrated path while the mesh rotates.
+        Position = worldCenterOfMass - Vector3.Transform(CenterOfMass, Orientation);
+
         // -------------------------
         // CLEAR ACCUMULATED FORCES
         // -------------------------
 
         force = Vector3.Zero;
         torque = Vector3.Zero;
-
-
     }
 
 
@@ -185,5 +190,31 @@ public class Rigidbody
             Mass / 12f * (x * x + z * z),
             Mass / 12f * (x * x + y * y)
         );
+    }
+
+    public Vector3 ApplyInverseInertia(Vector3 worldVector)
+    {
+        if (IsStatic || Mass <= 0f)
+            return Vector3.Zero;
+
+        // Transform the vector into local space.
+        Quaternion inverseRotation = Quaternion.Invert(Orientation);
+
+        Vector3 localVector = Vector3.Transform(
+            worldVector,
+            inverseRotation
+        );
+
+        // Calculate local-space inverse inertia tensor.
+        Vector3 inertia = GetLocalInertia(InertiaHalfExtents);
+
+        Vector3 localResult = new Vector3(
+            inertia.X > 0.000001f ? localVector.X / inertia.X : 0f,
+            inertia.Y > 0.000001f ? localVector.Y / inertia.Y : 0f,
+            inertia.Z > 0.000001f ? localVector.Z / inertia.Z : 0f
+        );
+
+        // Transform the result back into world space.
+        return Vector3.Transform(localResult, Orientation);
     }
 }
